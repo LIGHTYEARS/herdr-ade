@@ -6,7 +6,7 @@ import shutil
 
 LAYOUT = "herdr-ade"
 OMARCHY = "herdr-ade-omarchy"
-WALLPAPER = Path("backgrounds/ade-sunset-lake.webp")
+WALLPAPER = Path("backgrounds/ade-quattro.jpg")
 OMARCHY_PREVIEW = Path("layouts/herdr-ade-omarchy.png")
 
 
@@ -109,8 +109,10 @@ def _desktop_chrome(tree):
     spaces["content"].setdefault("props", {})["shortcutBadges"] = True
     tree["options"].pop("space_marks", None)
     background = tree.get("background")
-    if isinstance(background, dict) and background.get("image") == "backgrounds/ade-omarchy.webp":
-        tree["background"]["image"] = str(WALLPAPER)
+    if isinstance(background, dict) and background.get("image") in {
+        "backgrounds/ade-omarchy.webp", "backgrounds/ade-sunset-lake.webp",
+    }:
+        background["image"] = str(WALLPAPER)
     # Herdr toggles this spacer together with the sidebar, from both toolbars.
     if not _node(tree, "sheet-left-margin"):
         _node(tree, "work-body")["children"].insert(0, {
@@ -188,7 +190,7 @@ def stage_layouts(app, stage, assets):
             target = stage / path.relative_to(app)
             target.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    for name, path in (("sunset-lake.webp", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
+    for name, path in (("quattro.jpg", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
                        ("theme.json", Path("themes") / (OMARCHY + ".json")), ("preview.png", OMARCHY_PREVIEW)):
         if path == OMARCHY_PREVIEW or not (app / path).exists():
             (stage / path).parent.mkdir(exist_ok=True)
