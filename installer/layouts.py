@@ -6,7 +6,7 @@ import shutil
 
 LAYOUT = "herdr-ade"
 OMARCHY = "herdr-ade-omarchy"
-WALLPAPER = Path("backgrounds/ade-quattro.jpg")
+WALLPAPER = Path("backgrounds/ade-quattro-frosted.webp")
 OMARCHY_PREVIEW = Path("layouts/herdr-ade-omarchy.png")
 
 
@@ -110,7 +110,7 @@ def _desktop_chrome(tree):
     tree["options"].pop("space_marks", None)
     background = tree.get("background")
     if isinstance(background, dict) and background.get("image") in {
-        "backgrounds/ade-omarchy.webp", "backgrounds/ade-sunset-lake.webp",
+        "backgrounds/ade-omarchy.webp", "backgrounds/ade-sunset-lake.webp", "backgrounds/ade-quattro.jpg",
     }:
         background["image"] = str(WALLPAPER)
     # Herdr toggles this spacer together with the sidebar, from both toolbars.
@@ -151,6 +151,13 @@ def stage_layouts(app, stage, assets):
     themed = app / "layouts" / (OMARCHY + ".json")
     omarchy = load(themed) if themed.exists() else _omarchy_layout(ade)
     _desktop_chrome(omarchy)
+    # Draw only navigation surfaces over the softened wallpaper. Text, selection
+    # highlights and the terminal retain their own opaque drawing layers.
+    if isinstance(omarchy.get("background"), dict) and omarchy["background"].get("image") == str(WALLPAPER):
+        for identifier in ("spaces", "ade-agents-summary", "agents", "sidebar-footer", "tabs"):
+            block = _node(omarchy, identifier)
+            if block and block.get("background") == "chrome":
+                block["background"] = "#161720e3"
     for identifier, stock, themed_mod in (("changes", "changes", "omarchy-changes"),
                                           ("files", "files", "omarchy-files"),
                                           ("sidebar-footer", "sheet-side", "ade-sheet-side")):
@@ -190,7 +197,7 @@ def stage_layouts(app, stage, assets):
             target = stage / path.relative_to(app)
             target.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    for name, path in (("quattro.jpg", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
+    for name, path in (("quattro-frosted.webp", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
                        ("theme.json", Path("themes") / (OMARCHY + ".json")), ("preview.png", OMARCHY_PREVIEW)):
         if path == OMARCHY_PREVIEW or not (app / path).exists():
             (stage / path).parent.mkdir(exist_ok=True)
