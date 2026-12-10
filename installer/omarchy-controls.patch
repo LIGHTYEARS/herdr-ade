@@ -206,7 +206,17 @@
 
  // Where a space is now: its first terminal's live folder, else where it was made.
  // `ps`: panes(), read once by the caller (each read copies every pane).
-@@ -352,7 +353,7 @@
+@@ -33,9 +34,6 @@
+   return { spaceByTab, locations };
+ }
+ const RAIL_CELL = 32;
+-// A space's name and its git tail never shrink below this, so a short one ("api")
+-// stays readable instead of turning into an ellipsis next to a long branch.
+-const SIDE_MIN = 48;
+ const railCell = (el) => h_flex().flex_none().justify_center().child(el);
+ const base = (path) => path.replace(/\/+$/, "").split("/").pop();
+ // A repo's name from its git folder: the folder holding .git, a bare repo's own
+@@ -352,7 +350,7 @@
    }
 
    menu(w) {
@@ -215,7 +225,7 @@
    }
 
    orderingDue(now, ms) {
-@@ -454,7 +455,7 @@
+@@ -454,7 +452,7 @@
        const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
        const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
        const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
@@ -224,7 +234,7 @@
          .cursor_pointer().hover(s => s.bg(t.hover))
          .on_click((_e, cx) => {
            if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
-@@ -465,7 +466,7 @@
+@@ -465,7 +463,7 @@
          })
          .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${m}`)
            .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
@@ -233,7 +243,7 @@
          .when(!collapsed, el => el.child(icon))
          .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
          .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? (sidebarGroups ? "本机" : "This computer")))
-@@ -478,15 +479,15 @@
+@@ -478,15 +476,15 @@
                .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
                .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
                .child(repair?.busy ? "Connecting…" : "Connect"))))
@@ -253,7 +263,7 @@
              .child(svg("mods/workspace-chrome/plus.svg").size(10))))
          .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
        if (!collapsed && rebuilt) { before += 1; return [head]; }
-@@ -495,7 +496,7 @@
+@@ -495,7 +493,7 @@
          .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
          .child(h_flex().gap(5).items_center()
            .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
@@ -262,8 +272,51 @@
              .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
              .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
              .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
-@@ -554,7 +555,7 @@
-       .h(tree ? 28 : 30)
+@@ -507,11 +505,8 @@
+     });
+   }
+
+-  // Only what's unusual, after the name: "herdr \u00b7 spike \u21912 \u21931". The repo or
+-  // branch goes when the name already says it (a worktree is named after its branch),
+-  // and master/main go: nearly every space is on one. When the row is full, it
+-  // and the name both start from their text's width and give way in proportion.
+-  gitTail(g, tree, name, t) {
++  // Omit redundant repo and branch names. Empty metadata takes no row.
++  gitDetails(g, tree, name, t) {
+     const raw = g.branch ?? "detached";
+     const fullName = name.toLowerCase();
+     const emoji = EMOJI.exec(name)?.[0];
+@@ -523,15 +518,9 @@
+     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
+     const repo = tree || same(g.name) ? "" : g.name;
+     const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
+-    return h_flex()
+-      .flex_auto()
+-      .min_w(where ? SIDE_MIN : 0)
+-      .gap(5)
+-      .justify_end()
+-      .items_center()
+-      .text_size(11.5)
+-      .text_color(t.dim)
+-      .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
++    if (!where && !(g.ahead > 0 || g.behind > 0)) return null;
++    return h_flex().min_w(0).gap(5).items_center().text_size(11.5).text_color(t.dim)
++      .when(Boolean(where), el => el.child(div().min_w(0).truncate().tooltip(where).child(where)))
+       .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
+       .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
+   }
+@@ -547,14 +536,16 @@
+     const badges = props()?.shortcutBadges;
+     const emoji = EMOJI.exec(w.name)?.[0];
+     const letters = lettersOn();
++    const title = badges ? shortcutName(w.name) : shortcutLabel(shortcut, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name);
++    const details = g && this.gitDetails(g, tree, w.name, t);
+     return v_flex()
+       .relative()
+       .id(`space-${w.id}`)
+       .px(8)
+-      .h(tree ? 28 : 30)
++      .h(details ? 43 : tree ? 28 : 30)
        .flex_none()
        .justify_center()
 -      .rounded(badges ? 4 : 7)
@@ -271,7 +324,26 @@
        .when(on, (el) => el.bg(t.selected))
        .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
        .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
-@@ -616,7 +617,7 @@
+@@ -597,14 +588,15 @@
+       .child(
+         h_flex()
+           .gap(9)
+-          .items_center()
++          .when(details, el => el.items_start()).when(!details, el => el.items_center())
+           .when(badges, el => el.child(this.shortcutBadge(w, t, shortcut)))
+           .when(Boolean(tree), el => el.pl(badges ? 0 : 22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
+           .when(!badges && !tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
+           .when(!badges && !tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
+             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
+-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(badges ? shortcutName(w.name) : shortcutLabel(shortcut, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))
+-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
++          .child(v_flex().flex_1().min_w(0)
++            .child(div().truncate().tooltip(w.name).text_color(on ? t.foreground : t.muted).child(title))
++            .when(Boolean(details), el => el.child(details))),
+       );
+   }
+
+@@ -616,7 +608,7 @@
        .relative()
        .w(RAIL_CELL)
        .h(26)
