@@ -33,8 +33,6 @@ export default class Dock extends View {
     const branch = pane?.branch ?? space?.branch;
     const counts = states.slice(0, 3).map(([state, label]) =>
       [state, label, all.filter(agent => agent.status === state).length]);
-    const keys = button("keys", toolbar ? "⌃ B" : "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" }))
-      .tooltip("快捷键 · Ctrl+B").accessibility_label("快捷键");
     const bar = h_flex().size_full().px(8).gap(toolbar ? 9 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11);
     if (toolbar) {
       bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(9).gap(5).items_center().rounded(6).bg(t.surface)
@@ -47,8 +45,10 @@ export default class Dock extends View {
         .child(div().min_w(0).truncate().font_semibold().child(space?.name ?? ""))
         .when(Boolean(branch), el => el.child(h_flex().gap(4).items_center().min_w(0).text_color(t.muted)
           .child(svg("mods/workspace-chrome/git-branch.svg").size(13)).child(div().truncate().child(branch))))
-        .child(div().flex_1()).child(keys);
+        .child(div().flex_1());
     } else {
+      const keys = button("keys", "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" }))
+        .tooltip("快捷键 · Ctrl+B").accessibility_label("快捷键");
       const location = [machine, space?.name, branch].filter(Boolean).join("  /  ");
       bar.child(keys).child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location));
     }
