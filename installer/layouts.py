@@ -90,10 +90,10 @@ def _omarchy_layout(base):
 
 def _desktop_chrome(tree):
     """Move the shared toolbar above both columns, including on existing installs."""
-    # The separate toolbar owns the title-bar space. Fit the 35px tabs plus their border.
+    # Fit the compact tab row and its two one-pixel borders.
     tabs = _node(tree, "tabs")
-    if tabs["content"].get("mod") in {"sheet-tabs", "ade-sheet-tabs"} and tabs.get("size") == {"px": 46}:
-        tabs["size"] = {"px": 37}
+    if tabs["content"].get("mod") in {"sheet-tabs", "ade-sheet-tabs"} and tabs.get("size") in ({"px": 46}, {"px": 37}):
+        tabs["size"] = {"px": 32}
     tabs["content"].setdefault("props", {})["numberColumns"] = True
     sidebar = _node(tree, "sidebar")
     lists = _node(sidebar, "sidebar-lists")
@@ -149,6 +149,15 @@ def stage_layouts(app, stage, assets):
     themed = app / "layouts" / (OMARCHY + ".json")
     omarchy = load(themed) if themed.exists() else _omarchy_layout(ade)
     _desktop_chrome(omarchy)
+    # Compact the shipped spacing on both new and existing layouts. Keep custom values.
+    desktop = _node(omarchy, "omarchy-desktop")
+    for prop in ("padding", "gap"):
+        if desktop.get(prop) == 10:
+            desktop[prop] = 6
+    for identifier in ("work", "sheet", "sidebar", "sidebar-lists"):
+        node = _node(omarchy, identifier)
+        if node.get("gap") == 8:
+            node["gap"] = 5
     omarchy["preview"] = str(OMARCHY_PREVIEW)
     # Old ADE layouts pinned JetBrains Mono and masked the font in Look settings.
     for key in ("font", "ui_font"):

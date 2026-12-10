@@ -7,7 +7,8 @@ const states = [
 ];
 
 function button(id, text, tint, action) {
-  return div().id(id).px(8).py(4).rounded(4).text_color(tint)
+  return Button.new(id).px(8).py(4).rounded(4).text_color(tint)
+    .focus(el => el.bg(theme().selected)).active(el => el.bg(theme().selected))
     .hover((el) => el.bg(theme().hover)).cursor_pointer()
     .on_mouse_down("left", (_event, cx) => cx.stop_propagation()).on_click(action).child(text);
 }
@@ -33,10 +34,11 @@ export default class Dock extends View {
     const branch = pane?.branch ?? space?.branch;
     const counts = states.slice(0, 3).map(([state, label]) =>
       [state, label, all.filter(agent => agent.status === state).length]);
-    const bar = h_flex().size_full().px(8).gap(toolbar ? 9 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11);
+    const bar = h_flex().size_full().px(8).gap(toolbar ? 6 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11);
     if (toolbar) {
-      bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(9).gap(5).items_center().rounded(6).bg(t.surface)
-        .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("切换机器 · Ctrl+B m").accessibility_label("切换机器")
+      bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(7).gap(5).items_center().rounded(5)
+        .active(s => s.bg(t.selected))
+        .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("切换机器 · Ctrl+B m").accessibility_label("切换机器，当前" + machine)
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => openOverlay({ mod: "ade-prefix", kind: "popup", at: "pointer", width: 390,
           props: { mode: "machines" } }))

@@ -1,4 +1,4 @@
-import { shortcutLabel, workspacesByMachine } from "./shortcut-label.js";
+import { shortcutName, workspacesByMachine } from "./shortcut-label.js";
 import { openNameDialog, renameTarget } from "./naming.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
@@ -14,10 +14,10 @@ const focusCommands = new Set(["pane.go", "pane.focus", "cyclePane", "tab.next",
 let parkedCopy;
 
 const headers = {
-  prefix: ["Ctrl+B", "按下一键 · ? 查看全部 · Esc 退出"],
+  prefix: ["Ctrl+B", "? 全部快捷键　Esc 关闭"],
   help: ["TUI 快捷键", "/ 筛选 · Esc 退出"],
-  machines: ["切换机器", "1–9 选择机器 · ↑↓ 浏览 · Enter 进入"],
-  navigate: ["当前机器的工作区", "↑↓ 工作区 · h/j/k/l 窗格 · 1–9 工作区 · Enter 进入"],
+  machines: ["切换机器", "1–9 直达　↑↓ 选择　↵ 进入"],
+  navigate: ["当前机器的工作区", "1–9 直达　↑↓ 预览　↵ 进入"],
   goto: ["跳转", "/ 搜索 · j/k 移动 · b/w/i/d 筛选状态 · Enter 打开"],
   resize: ["调整窗格", "h/j/k/l 或方向键 · Enter / Esc 退出"],
   newTab: ["新标签", "Enter 创建 · Esc 取消"],
@@ -173,7 +173,8 @@ export default class Prefix extends View {
     if (this.form) {
       const name = this.input.value().trim();
       const { command, rename, allowEmpty, args: origin } = this.form;
-      if (rename && ((!name && !allowEmpty) || name === this.defaultName)) return this.dismiss();
+      if (rename && !allowEmpty && !name) return;
+      if (rename && name === this.defaultName) return this.dismiss();
       const args = { ...origin };
       if (rename || (name && name !== this.defaultName)) args.name = name;
       return this.action({ command, args }, cx);
@@ -329,15 +330,15 @@ export default class Prefix extends View {
       return this.machineNames.map((machine, index) => {
         const count = groups.get(machine)?.length ?? 0;
         const ready = layouts.get(machine) === "ready";
-        return { id: JSON.stringify(machine), label: (index + 1) + "-" + (machine ?? "本机"),
+        return { id: JSON.stringify(machine), label: machine ?? "本机", number: index + 1, current: machine === this.machine,
           detail: !ready ? "布局未就绪" : count ? count + " 个工作区" : "进入时新建工作区",
           command: "switchMachine", args: { machine } };
       });
     }
     if (this.mode === "navigate") {
       const workspaces = workspacesByMachine(spaces()).get(this.machine) ?? [];
-      return workspaces.map((space, index) => ({ id: space.id, label: shortcutLabel(index + 1, space.name),
-        detail: [space.machine ?? "本机", space.branch, statuses[space.status]].filter(Boolean).join(" · "),
+      return workspaces.map((space, index) => ({ id: space.id, label: shortcutName(space.name), number: index + 1, current: space.active,
+        detail: [space.branch, statuses[space.status]].filter(Boolean).join(" · "),
         command: "space.select", args: { id: space.id } }));
     }
     if (this.mode === "goto") {
@@ -436,6 +437,13 @@ export default class Prefix extends View {
         if (row) this.action(row, cx);
         return;
       }
+      if (["machines", "navigate"].includes(this.mode)) {
+        const steps = { home: -rows.length, end: rows.length, "ctrl-p": -1, "ctrl-n": 1 };
+        if (Object.hasOwn(steps, key)) {
+          this.move(rows, steps[key]);
+          return cx.notify();
+        }
+      }
       if (key === "enter") {
         if (rows[this.index]) return this.action(rows[this.index], cx);
         return this.dismiss();
@@ -491,36 +499,39 @@ export default class Prefix extends View {
     const preview = this.mode === "navigate" ? spaces().find((space) => space.id === rows[this.index]?.id) : null;
     const showingBindings = this.mode === "prefix" || this.mode === "help";
     const renderRow = (row) =>
-          h_flex().id(row.id).min_h(25).flex_none().px(7).gap(8).items_center().rounded(4)
+          h_flex().id(row.id).min_h(24).flex_none().px(6).gap(6).items_center().rounded(4)
             .when(row === rows[this.index] && !showingBindings, (r) => r.bg(t.selected))
             .when(this.mode !== "help", (r) => r.hover((r) => r.bg(t.hover))
               .cursor_pointer().on_click((_event, cx) => this.action(row, cx)))
-            .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 76 : 47).h(20)
-              .flex_none().items_center().justify_center().rounded(4).border_1().border_color(t.border)
-              .bg(t.surface).text_size(11).text_color(t.accent).child(keycap(row.detail))))
+            .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 42 : 29).h(18)
+              .flex_none().items_center().justify_center().rounded(4).bg(t.surface).text_size(11).text_color(t.muted).child(keycap(row.detail))))
+            .when(Boolean(row.number), el => el.child(div().w(19).flex_none().text_color(t.muted).child(String(row.number))))
             .child(div().flex_1().truncate().child(row.label))
+            .when(row.current, el => el.child(div().flex_none().text_color(t.accent).accessibility_label("当前").child("✓")))
             .when(!showingBindings, el => el.child(div().truncate().text_color(t.muted).child(row.detail)));
+    const invalidName = this.form?.rename && !this.form.allowEmpty && !this.input.value().trim();
     const middle = Math.ceil(rows.length / 2);
-    return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 16 : 12).gap(this.form ? 12 : 8)
+    return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 12 : 9).gap(this.form ? 9 : 5)
       .bg(t.popover).text_size(12).text_color(t.foreground)
       .on_key_down((event, cx) => this.key(event, cx))
       .child(h_flex().gap(12).justify_between().items_center()
         .child(div().font_semibold().text_size(14).child(title))
         .when(!this.form, el => el.child(div().truncate().text_color(t.muted).child(hint))))
       .when(Boolean(preview), (el) => el.child(div().truncate().text_color(t.muted)
-        .child([preview.name, preview.machine ?? "本机",
-          preview.tabs.map((tab) => tab.name || tab.id).join(" · ") || "没有标签"].join("  /  "))))
+        .child("标签　" + (preview.tabs.map(tab => tab.name || tab.id).join(" · ") || "无"))))
       .when(this.searching, (el) => el.child(this.form
         ? div().rounded(6).overflow_hidden().bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)
-          .px(10).child(Input.new(this.input).h(36))
+          .px(10).child(Input.new(this.input).h(30).accessibility_label(title))
         : Input.new(this.input).h(30).border_1().border_color(t.accent)))
       .when(Boolean(this.form), (el) => el.child(h_flex().justify_end()
         .child(Button.new("cancel").px(12).py(6).mr(8).rounded(5).bg(t.surface)
           .focus(s => s.border_1().border_color(t.accent)).accessibility_label("取消")
-          .cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => this.dismiss()).child("取消"))
-        .child(Button.new("create").px(12).py(6).rounded(5).bg(t.accent).text_color(t.background)
+          .cursor_pointer().active(s => s.bg(t.selected)).hover(s => s.bg(t.hover)).on_click(() => this.dismiss()).child("取消"))
+        .child(Button.new("create").disabled(Boolean(invalidName)).when(invalidName, el => el.opacity(0.5)).px(12).py(6).rounded(5).bg(t.accent).text_color(t.background)
           .focus(s => s.border_1().border_color(t.foreground)).accessibility_label(this.form.rename ? "保存" : "创建")
-          .cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
+          .active(s => s.opacity(0.8)).cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
+      .when(!rows.length && (this.mode === "goto" || this.mode === "help") && (this.query || this.filter),
+        el => el.child(div().px(6).py(5).text_color(t.muted).child("没有匹配项")))
       .when(this.mode === "copy", (el) => el.child(div().text_color(t.accent).child(this.copyMode?.label() ?? "")))
       .when(this.mode === "prefix", (el) => el.child(h_flex().gap(12)
         .child(v_flex().flex_1().min_w(0).children(rows.slice(0, middle).map(renderRow)))

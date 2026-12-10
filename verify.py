@@ -75,6 +75,9 @@ def verify_shortcuts(folder, fixture):
         shortcut("shift-w")
         key("ctrl-e")
         key("ctrl-u")
+        do("ade-prefix.submit")
+        draw(folder)
+        assert "ade-prefix" in snapshot()["overlays"], "blank workspace name must keep editing"
         key("escape")
         wait_for(lambda: "ade-prefix" not in snapshot()["overlays"], "cancel workspace rename")
         assert model()["name"] == "ADE test", "cancel must discard the draft"
@@ -126,6 +129,13 @@ def verify_shortcuts(folder, fixture):
         assert snapshot()["space"] == space
         all_spaces = app("ls")["spaces"]
         local = [entry for entry in all_spaces if not entry.get("machine")]
+        shortcut("w")
+        key("home")
+        key("ctrl-n")
+        key("enter")
+        target = local[min(1, len(local) - 1)]
+        wait_for(lambda: snapshot()["space"] == target["id"], "preview then confirm by keyboard")
+        do("space.select", id=space)
         if len(local) < min(9, len(all_spaces)):
             shortcut("w")
             key(str(len(local) + 1))
