@@ -15,6 +15,7 @@ APP = Path(os.environ.get("HERDR_APP_HOME", Path.home() / ".config/herdr-app"))
 LAYOUT = "herdr-ade"
 OMARCHY = "herdr-ade-omarchy"
 WALLPAPER = Path("backgrounds/ade-omarchy.webp")
+OMARCHY_PREVIEW = Path("layouts/herdr-ade-omarchy.png")
 MODS = ("ade-prefix", "ade-dock")
 
 
@@ -122,10 +123,14 @@ def install_omarchy(base, backup):
         shutil.copy2(SOURCE / "assets/omarchy/LICENSE", notice)
     if not theme.exists():
         write_json(theme, read_json(SOURCE / "assets/omarchy/theme.json"))
-    if not derived.exists():
-        write_json(derived, omarchy_layout(base))
-    else:
-        shutil.copy2(derived, backup / derived.name)
+    preview = APP / OMARCHY_PREVIEW
+    shutil.copy2(SOURCE / "assets/omarchy/preview.png", preview)
+    tree = read_json(derived) if derived.exists() else omarchy_layout(base)
+    if tree.get("preview") != str(OMARCHY_PREVIEW):
+        if derived.exists():
+            shutil.copy2(derived, backup / derived.name)
+        tree["preview"] = str(OMARCHY_PREVIEW)
+        write_json(derived, tree)
 
 
 def install():
