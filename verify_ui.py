@@ -128,6 +128,15 @@ def verify_ui(output):
             do("layout.show", id="panel")
             shot("19-" + panel)
 
+        clean = Path(temp) / "clean"
+        clean.mkdir()
+        subprocess.run(["git", "init", "-q", str(clean)], check=True)
+        with temporary_workspace(clean, "Clean checkout"):
+            do("layout.show", id="panel")
+            for panel in ("files", "changes"):
+                do("layout.select", stack="panel-body", child=panel)
+                shot("19-empty-" + panel)
+
         report = Path(temp) / "status"
         script = r'''last=""
 while test -f "$1"; do
@@ -163,6 +172,18 @@ done'''
                   argv=["/bin/sh", "-c", script, "ade-ui", str(peer_report)])
         wait_for(lambda: agent_status(peer) == "working", "second Agent in sidebar")
         shot("21-agents-sort")
+        report.write_text("blocked")
+        done_report = Path(temp) / "finished-status"
+        done_report.write_text("working")
+        finished = do("tab.new", space=space["space"], name="Finished agent",
+                      argv=["/bin/sh", "-c", script, "ade-ui", str(done_report)])
+        do("tab.select", id=tabs[0])
+        wait_for(lambda: agent_status(finished) == "working", "third Agent started")
+        done_report.write_text("done")
+        wait_for(lambda: [agent_status(t) for t in (agent, finished, peer)] == ["blocked", "done", "working"],
+                 "three toolbar counters")
+        shot("21-agent-counters")
+        do("tab.close", id=finished["tab"], confirmed=True)
         do("tab.close", id=peer["tab"], confirmed=True)
         do("tab.close", id=agent["tab"], confirmed=True)
         wait_for(lambda: all(t["id"] not in {agent["tab"], peer["tab"]}

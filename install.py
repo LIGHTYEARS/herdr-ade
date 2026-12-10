@@ -69,6 +69,7 @@ def stage_mods(app, stage):
             shutil.copyfile(mods / "ade-prefix" / helper, mods / name / helper)
     for name in ("ade-prefix", "ade-dock", "ade-sheet-side", "ade-sheet-tabs"):
         shutil.copyfile(SOURCE / "mods/shared/desktop.js", mods / name / "desktop.js")
+    shutil.copyfile(mods / "ade-dock/status-icon.js", mods / "omarchy-sheet-pane/status-icon.js")
     for patch in ("numbered-navigation.patch", "omarchy-controls.patch"):
         subprocess.run(["git", "apply", "--no-index", str(SOURCE / "installer" / patch)], cwd=mods, check=True)
     for name in sources:

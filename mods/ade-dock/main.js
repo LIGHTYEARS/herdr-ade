@@ -1,3 +1,4 @@
+import { statusIcon } from "./status-icon.js";
 import { desktopTheme } from "./desktop.js";
 import { View, div, svg } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
@@ -7,11 +8,11 @@ const states = [
   ["blocked", "待处理"], ["done", "已完成"], ["working", "运行中"], ["idle", "空闲"], ["unknown", "未知"],
 ];
 
-function button(t, id, text, tint, action) {
+function button(t, id, content, tint, action) {
   return Button.new(id).px(8).py(4).rounded(t.corner(4)).text_color(tint)
     .focus(el => el.bg(t.selected)).active(el => el.bg(t.selected))
     .hover((el) => el.bg(t.hover)).cursor_pointer()
-    .on_mouse_down("left", (_event, cx) => cx.stop_propagation()).on_click(action).child(text);
+    .on_mouse_down("left", (_event, cx) => cx.stop_propagation()).on_click(action).child(content);
 }
 
 export default class Dock extends View {
@@ -51,21 +52,21 @@ export default class Dock extends View {
       const location = [machine, space?.name, branch].filter(Boolean).join("  /  ");
       bar.child(keys).child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location));
     }
-    return bar
-      .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(t, state,
-        label + " " + count, state === "blocked" && count > 0 ? t.blocked : t.muted, () => {
-          setShared("ade.inbox.filter", state);
-          run("layout.select", { stack: "panel-body", child: "ade-inbox" });
-          run("layout.show", { id: "panel" });
-        })));
+    return bar.children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => {
+      const title = label + " " + count;
+      const content = toolbar ? h_flex().gap(4).items_center().child(statusIcon(state)).child(String(count)) : title;
+      return button(t, state, content, t.muted, () => {
+        setShared("ade.inbox.filter", state);
+        run("layout.select", { stack: "panel-body", child: "ade-inbox" });
+        run("layout.show", { id: "panel" });
+      }).tooltip(title).accessibility_label("查看" + label + "的 Agent，" + count + " 个");
+    }));
   }
 
   inbox(t, all) {
     const inbox = v_flex().size_full().min_h(0).when(props()?.overlay, el => el.border_1().border_color(t.border).rounded(t.corner(8))).p(12).gap(8).bg(t.background).text_size(12).text_color(t.foreground)
       .child(div().font_semibold().text_size(15).child("Agent 收件箱"));
-    if (!all.length) {
-      return inbox.child(div().text_color(t.muted).child("Agent 汇报状态后会显示在这里"));
-    }
+    if (!all.length) return inbox;
 
     const filter = shared("ade.inbox.filter") ?? null;
     const counts = new Map();
@@ -83,7 +84,6 @@ export default class Dock extends View {
           (_event, cx) => { setShared("ade.inbox.filter", state); cx.notify(); })
           .selected(selected).when(selected, el => el.bg(t.surface).font_semibold());
       })))
-      .when(!rows.length, el => el.child(div().text_color(t.muted).child("此状态下没有 Agent")))
       .child(v_flex().id("ade-inbox-rows").flex_1().min_h(0).overflow_y_scrollbar().gap(5).children(rows.map((agent) => {
         const space = context.get(agent.space);
         const status = states.find(([state]) => state === agent.status)?.[1] ?? agent.status;
@@ -106,7 +106,7 @@ export default class Dock extends View {
           })
           .child(h_flex().gap(8).justify_between()
             .child(div().min_w(0).truncate().font_medium().child(agent.pane_name || agent.program?.name || agent.title))
-            .child(div().flex_none().text_color(agent.status === "blocked" ? t.blocked : t.muted).child(status)))
+            .child(div().flex_none().text_color(t.muted).child(status)))
           .child(div().truncate().text_color(t.muted).text_size(11).child(target));
       })));
   }
