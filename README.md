@@ -4,7 +4,7 @@
 
 ## 常用操作
 
-先按 `Ctrl+B`，松开后再按右列的键。单独按 `Esc` 取消。底部的 `Ctrl+B` 按钮也能打开前缀菜单。
+先按 `Ctrl+B`，松开后再按右列的键。单独按 `Esc` 取消。状态栏的 `Ctrl+B` 按钮也能打开前缀菜单。
 
 | 操作 | 后续键 |
 | --- | --- |
@@ -49,7 +49,7 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 
 ## Omarchy 风格
 
-`herdr-ade-omarchy` 是同一套 ADE 操作的另一种外观。它使用 Tokyo Night 配色、方角描边、分块侧栏、顶部状态栏，以及 Omarchy 的壁纸素材。
+`herdr-ade-omarchy` 是同一套 ADE 操作的另一种外观。它使用 Tokyo Night 配色、方角描边、分块侧栏、顶部状态栏，以及 Tokyo Night 的落日湖景壁纸。工具栏横跨窗口，提供侧栏、命令搜索和前缀键入口；侧栏里的数字方格对应工作区跳转键。
 终端和界面字体跟随 Herdr 的 Look 设置。
 在 Herdr 中按 `Cmd+Shift+L`，可在原布局和 Omarchy 风格间切换。
 布局和主题由本项目独立实现，壁纸来源和许可证见 [素材说明](assets/omarchy/README.md)。

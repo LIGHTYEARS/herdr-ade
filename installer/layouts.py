@@ -6,7 +6,7 @@ import shutil
 
 LAYOUT = "herdr-ade"
 OMARCHY = "herdr-ade-omarchy"
-WALLPAPER = Path("backgrounds/ade-omarchy.webp")
+WALLPAPER = Path("backgrounds/ade-sunset-lake.webp")
 OMARCHY_PREVIEW = Path("layouts/herdr-ade-omarchy.png")
 
 
@@ -64,20 +64,12 @@ def _omarchy_layout(base):
     sidebar = _node(tree, "sidebar")
     sidebar["gap"] = 8
     sidebar.pop("background", None)
-    sidebar["children"].insert(-1, {
-        "id": "omarchy-wallpaper", "type": "row", "size": {"px": 64},
-        "background": {"image": str(WALLPAPER), "fit": "cover"},
-        "border": {"width": 1, "color": "border"}, "children": [],
-    })
     _node(tree, "sidebar-lists").update(gap=8, resizable=True)
     for identifier in ("sidebar-top", "spaces", "agents", "sidebar-footer", "tabs", "work-bottom"):
         tile(identifier)
 
     work = _node(tree, "work")
     work["gap"] = 8
-    bar = _node(tree, "work-bottom")
-    work["children"].remove(bar)
-    work["children"].insert(0, bar)
     body = _node(tree, "work-body")
     sheet = _node(tree, "sheet")
     body["children"] = [sheet]
@@ -96,6 +88,43 @@ def _omarchy_layout(base):
     return tree
 
 
+def _desktop_chrome(tree):
+    """Move the shared toolbar above both columns, including on existing installs."""
+    sidebar = _node(tree, "sidebar")
+    spaces = _node(sidebar, "spaces")
+    spaces["content"].setdefault("props", {})["shortcutBadges"] = True
+    tree["options"].pop("space_marks", None)
+    background = tree.get("background")
+    if isinstance(background, dict) and background.get("image") == "backgrounds/ade-omarchy.webp":
+        tree["background"]["image"] = str(WALLPAPER)
+    # Herdr toggles this spacer together with the sidebar, from both toolbars.
+    if not _node(tree, "sheet-left-margin"):
+        _node(tree, "work-body")["children"].insert(0, {
+            "id": "sheet-left-margin", "type": "row", "size": {"px": 8},
+            "hidden": True, "children": [],
+        })
+    if _node(tree, "omarchy-toolbar"):
+        return
+
+    controls = _node(sidebar, "sidebar-top")
+    sidebar["children"] = [item for item in sidebar["children"]
+                           if item["id"] not in {"sidebar-top", "omarchy-wallpaper"}]
+    controls.update(size={"px": 150}, content={"mod": "ade-sheet-side", "props": {"part": "tools"}})
+    controls.pop("border", None)
+    work = _node(tree, "work")
+    status = _node(work, "work-bottom")
+    work["children"].remove(status)
+    status.pop("size", None)
+    status.pop("border", None)
+    status["content"]["props"]["part"] = "toolbar"
+    status["window_drag"] = True
+    toolbar = {"id": "omarchy-toolbar", "type": "row", "size": {"px": 36},
+               "background": "chrome", "children": [controls, status]}
+    body = {"id": "omarchy-desktop", "type": "row", "gap": tree.get("gap", 10),
+            "padding": tree.get("padding", 10), "children": tree["children"]}
+    tree.update(type="column", padding=0, gap=0, children=[toolbar, body])
+
+
 def stage_layouts(app, stage, assets):
     """Stage the two layouts and any artwork they need, ready for installation."""
     def load(path):
@@ -105,6 +134,7 @@ def stage_layouts(app, stage, assets):
     ade = load(base) if base.exists() else _ade_layout(load(app / "layouts/main.json"))
     themed = app / "layouts" / (OMARCHY + ".json")
     omarchy = load(themed) if themed.exists() else _omarchy_layout(ade)
+    _desktop_chrome(omarchy)
     omarchy["preview"] = str(OMARCHY_PREVIEW)
     # Old ADE layouts pinned JetBrains Mono and masked the font in Look settings.
     for key in ("font", "ui_font"):
@@ -118,7 +148,7 @@ def stage_layouts(app, stage, assets):
             target = stage / path.relative_to(app)
             target.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    for name, path in (("omarchy.webp", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
+    for name, path in (("sunset-lake.webp", WALLPAPER), ("LICENSE", WALLPAPER.with_suffix(".LICENSE")),
                        ("theme.json", Path("themes") / (OMARCHY + ".json")), ("preview.png", OMARCHY_PREVIEW)):
         if path == OMARCHY_PREVIEW or not (app / path).exists():
             (stage / path).parent.mkdir(exist_ok=True)

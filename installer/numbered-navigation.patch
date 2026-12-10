@@ -1,18 +1,72 @@
+--- a/ade-sheet-side/main.js
++++ b/ade-sheet-side/main.js
+@@ -102,3 +102,3 @@
+   spaceList(t, narrow, mac, width) {
+-    const searchRow = mac && !narrow && !window()?.fullscreen;
++    const searchRow = !props()?.shortcutBadges && mac && !narrow && !window()?.fullscreen;
+     const allSpaces = spaces();
+@@ -157,2 +157,7 @@
+     switch (this.part) {
++      case "tools":
++        rememberWidth(root, node);
++        return h_flex().size_full().items_center().justify_end().pr(6).gap(4)
++          .child(this.button(t, "omarchy-sidebar", "sidebar", "切换侧栏", toggleSidebar))
++          .child(this.button(t, "omarchy-search", "search", "搜索命令", () => run("app.palette")));
+       case "top": return this.top(t, narrow, window()?.platform === "macos", width);
 --- a/ade-sheet-side/spaces.js
 +++ b/ade-sheet-side/spaces.js
 @@ -1 +1,2 @@
-+import { shortcutLabel } from "./shortcut-label.js";
++import { shortcutLabel, shortcutName } from "./shortcut-label.js";
  // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
-@@ -578,3 +579,3 @@
+@@ -7,3 +8,3 @@
+ import { v_flex, h_flex } from "gpui-base";
+-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
++import { props, spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+
+@@ -525,4 +526,12 @@
+
++  shortcutBadge(w, t) {
++    return h_flex().min_w(21).h(21).px(3).flex_none().items_center().justify_center()
++      .border_1().border_color(w.active ? t.accent : t.border).text_size(12).font_semibold()
++      .text_color(w.active ? t.background : t.muted).when(w.active, el => el.bg(t.accent))
++      .child(String(w.index));
++  }
++
+   row({ w, i, g, tree }, t, fill, fromIndex, sp) {
+     const on = w.active;
++    const badges = props()?.shortcutBadges;
+     const emoji = EMOJI.exec(w.name)?.[0];
+@@ -536,3 +545,4 @@
+       .justify_center()
+-      .rounded(7)
++      .when(!badges, el => el.rounded(7))
++      .when(badges && on, el => el.border_l(2).border_color(t.accent))
+       .when(on, (el) => el.bg(t.selected))
+@@ -574,7 +584,8 @@
+           .items_center()
+-          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
+-          .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
+-          .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
++          .when(badges, el => el.child(this.shortcutBadge(w, t)))
++          .when(Boolean(tree), el => el.pl(badges ? 0 : 22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
++          .when(!badges && !tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
++          .when(!badges && !tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
              .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
 -          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(shortcutLabel(w.index, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))
++          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(badges ? shortcutName(w.name) : shortcutLabel(w.index, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))
            .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
-@@ -597,3 +598,3 @@
+@@ -584,2 +595,3 @@
+   compact({ w }, t, fill) {
++    const badges = props()?.shortcutBadges;
+     const emoji = EMOJI.exec(w.name)?.[0];
+@@ -597,5 +609,5 @@
        .on_mouse_down("right", () => this.menu(w))
 -      .tooltip(w.name)
 +      .tooltip(shortcutLabel(w.index, w.name))
        // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
+-      .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
++      .child(badges ? this.shortcutBadge(w, t) : lettersOn() ? letterMark(w.name, fill, 18, 10.5)
+         : emoji ? div().text_size(14).child(emoji)
 --- a/ade-sheet-tabs/main.js
 +++ b/ade-sheet-tabs/main.js
 @@ -1 +1,2 @@

@@ -8,7 +8,8 @@ const states = [
 
 function button(id, text, tint, action) {
   return div().id(id).px(8).py(4).rounded(4).text_color(tint)
-    .hover((el) => el.bg(theme().hover)).cursor_pointer().on_click(action).child(text);
+    .hover((el) => el.bg(theme().hover)).cursor_pointer()
+    .on_mouse_down("left", (_event, cx) => cx.stop_propagation()).on_click(action).child(text);
 }
 
 export default class Dock extends View {
@@ -19,21 +20,24 @@ export default class Dock extends View {
   render() {
     const t = theme();
     const all = agents();
-    if (props()?.part === "status") return this.status(t, all);
+    const part = props()?.part;
+    if (part === "status" || part === "toolbar") return this.status(t, all, part === "toolbar");
     return this.inbox(t, all);
   }
 
-  status(t, all) {
+  status(t, all, toolbar) {
     const current = focused();
     const space = spaces().find((space) => space.id === current?.space);
     const pane = panes().find((pane) => pane.pane === current?.pane);
     const location = [space?.machine ?? "本机", space?.name, pane?.branch ?? space?.branch]
       .filter(Boolean).join("  /  ");
-    return h_flex().size_full().px(8).gap(3).items_center().bg(t.chrome).text_size(11)
+    const counts = states.slice(0, 3).map(([state, label]) =>
+      [state, label, all.filter(agent => agent.status === state).length]);
+    return h_flex().size_full().px(8).gap(toolbar ? 9 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11)
       .child(button("keys", "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" })))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location))
-      .children(states.slice(0, 3).map(([state, label]) => button(state,
-        label + " " + all.filter((agent) => agent.status === state).length, t[state], () => {
+      .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(state,
+        label + " " + count, t[state], () => {
           run("layout.select", { stack: "panel-body", child: "ade-inbox" });
           run("layout.show", { id: "panel" });
         })));
