@@ -66,7 +66,7 @@
 @@ -1,6 +1,7 @@
 +import { desktopTheme, openDesktopOverlay } from "./desktop.js";
  import { View, div, image } from "gpui-kit";
- import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
+ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 -import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
 +import { agents, checking, keys, layout, props, run, spaces, updates, window } from "herdr";
  import { AgentList, groupedBySpace } from "./agents.js";
@@ -115,28 +115,20 @@
 +      () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
      return v_flex().size_full().min_h(0).text_size(13)
        .when(!narrow && !props()?.externalHeading, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
-       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+       .when(!narrow && !props()?.externalHeading && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
 @@ -147,7 +148,7 @@
    }
 
-   render() {
+   render(cx) {
 -    const t = theme();
 +    const t = desktopTheme();
      if (this.menu) return this.menu.render(t);
      const root = layout();
      const node = findNode(root, SIDEBAR.id);
-@@ -160,14 +161,14 @@
-         const expanded = !findNode(root, "agents")?.hidden;
-         const title = "Agents " + list.length + (blocked ? " · 待处理 " + blocked : "");
-         return h_flex().size_full().px(8).gap(4).items_center()
--          .child(Button.new("agent-disclosure").flex().justify_start().flex_1().h(28).gap(7).items_center().rounded(4)
-+          .child(Button.new("agent-disclosure").flex().justify_start().flex_1().h(28).gap(7).items_center().rounded(t.corner(4))
-             .focus(s => s.bg(t.selected)).accessibility_label(title).tooltip(title).cursor_pointer().hover(s => s.bg(t.hover))
-             .on_click(() => run("layout.toggle", { id: "agents" }))
-             .child(icon(expanded ? "chevron-down" : "chevron-right", 11))
-             .child(div().min_w(0).truncate().text_size(12).text_color(blocked ? t.blocked : t.muted)
-               .child(narrow ? String(list.length) : title)))
-           .when(expanded && !narrow, el => el.child(this.button(t, "agent-order", "layers", "Agent 排序",
+@@ -189,7 +190,7 @@
+           .child(div().min_w(0).truncate().text_size(12).child(narrow ? String(list.length) : title)))
+           .child(div().flex_1())
+           .when(open && !narrow && list.length > 1, el => el.child(this.button(t, "agent-order", groupedBySpace() ? "layers" : "clock", "Agent 排序",
 -            () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
 +            () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
        }

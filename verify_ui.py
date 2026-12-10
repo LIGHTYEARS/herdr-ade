@@ -143,18 +143,35 @@ done'''
                    argv=["/bin/sh", "-c", script, "ade-ui", str(report)])
         do("tab.select", id=tabs[0])
 
-        def agent_status():
+        def agent_status(target):
             workspace = next(s for s in app("ls")["spaces"] if s["id"] == space["space"])
-            tab = next(t for t in workspace["tabs"] if t["id"] == agent["tab"])
+            tab = next(t for t in workspace["tabs"] if t["id"] == target["tab"])
             return tab["terminals"][0].get("status")
 
         for state in ("working", "blocked", "done"):
             report.write_text(state)
-            wait_for(lambda: agent_status() == state, "OSC 7501 / " + state, seconds=20)
+            wait_for(lambda: agent_status(agent) == state, "OSC 7501 / " + state, seconds=20)
+            if state == "working":
+                do("layout.show", id="agents")
             shot("20-agent-" + state)
         shortcut("o")
         wait_for(lambda: snapshot()["tab"] == agent["tab"], "go to agent notification")
         shot("21-agent-focused")
+        peer_report = Path(temp) / "second-status"
+        peer_report.write_text("working")
+        peer = do("tab.new", space=space["space"], name="Second agent",
+                  argv=["/bin/sh", "-c", script, "ade-ui", str(peer_report)])
+        wait_for(lambda: agent_status(peer) == "working", "second Agent in sidebar")
+        shot("21-agents-sort")
+        do("tab.close", id=peer["tab"], confirmed=True)
+        do("tab.close", id=agent["tab"], confirmed=True)
+        wait_for(lambda: all(t["id"] not in {agent["tab"], peer["tab"]}
+                             for s in app("ls")["spaces"] if s["id"] == space["space"]
+                             for t in s["tabs"]), "test agents removed")
+        # Draw the new count before sampling the layout after its deferred collapse.
+        subprocess.run(["herdr-app", "shot", str(Path(temp) / "last-agent-transition.png")],
+                       check=True, stdout=subprocess.DEVNULL)
+        shot("21-agents-after-close")
         # The highlighted result must survive a live removal above it.
         do("tab.select", id=tabs[4])
         wait_for(lambda: snapshot()["tab"] == tabs[4], "select target")

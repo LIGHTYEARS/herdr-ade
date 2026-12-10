@@ -1,34 +1,58 @@
 --- a/ade-sheet-side/main.js
 +++ b/ade-sheet-side/main.js
-@@ -1,3 +1,3 @@
- import { View, div, image } from "gpui-kit";
--import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-+import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
- import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
 @@ -102,3 +102,3 @@
    spaceList(t, narrow, mac, width) {
 -    const searchRow = mac && !narrow && !window()?.fullscreen;
 +    const searchRow = !props()?.shortcutBadges && mac && !narrow && !window()?.fullscreen;
      const allSpaces = spaces();
-@@ -137,3 +137,3 @@
+@@ -137,4 +137,4 @@
      return v_flex().size_full().min_h(0).text_size(13)
 -      .when(!narrow, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
+-      .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
 +      .when(!narrow && !props()?.externalHeading, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
-       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
-@@ -157,2 +157,21 @@
++      .when(!narrow && !props()?.externalHeading && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+         .tooltip("Older versions and agents inside tmux may not report it.")
+@@ -148,3 +148,3 @@
+
+-  render() {
++  render(cx) {
+     const t = theme();
+@@ -157,2 +157,43 @@
      switch (this.part) {
 +      case "agentSummary": {
-+        const list = agents(), blocked = list.filter(a => a.status === "blocked").length;
-+        const expanded = !findNode(root, "agents")?.hidden;
++        const list = agents();
++        const panel = findNode(root, "agents");
++        const open = panel && !panel.hidden;
++        const header = h_flex().size_full().px(narrow ? 2 : 8).items_center();
++        if (!list.length) {
++          if (open && !this.collapseEmpty) {
++            this.collapseEmpty = cx.timer.after(1, () => {
++              this.collapseEmpty = null;
++              if (!agents().length) run("layout.hide", { id: "agents" });
++            });
++          }
++          return header.child(div().px(narrow ? 0 : 8).text_size(11.5).font_medium().text_color(t.dim)
++            .accessibility_label("Agents 0").child(narrow ? "0" : "Agents 0"));
++        }
++
++        const blocked = list.filter(agent => agent.status === "blocked").length;
 +        const title = "Agents " + list.length + (blocked ? " · 待处理 " + blocked : "");
-+        return h_flex().size_full().px(8).gap(4).items_center()
-+          .child(Button.new("agent-disclosure").flex().justify_start().flex_1().h(28).gap(7).items_center().rounded(4)
-+            .focus(s => s.bg(t.selected)).accessibility_label(title).tooltip(title).cursor_pointer().hover(s => s.bg(t.hover))
-+            .on_click(() => run("layout.toggle", { id: "agents" }))
-+            .child(icon(expanded ? "chevron-down" : "chevron-right", 11))
-+            .child(div().min_w(0).truncate().text_size(12).text_color(blocked ? t.blocked : t.muted)
-+              .child(narrow ? String(list.length) : title)))
-+          .when(expanded && !narrow, el => el.child(this.button(t, "agent-order", "layers", "Agent 排序",
++        const action = (open ? "收起" : "展开") + " Agent 列表";
++        const toggle = () => run("layout.toggle", { id: "agents" });
++        return header.child(h_flex().id("agent-disclosure").h(26).min_w(0).px(narrow ? 1 : 6).gap(5).items_center()
++          .role("button").tab_stop(true).accessibility_label(action + "，" + title).tooltip(action)
++          .border_1().border_color("#00000000").focus(s => s.border_color(t.accent))
++          .text_color(blocked ? t.blocked : t.muted).hover(s => s.text_color(t.foreground)).cursor_pointer()
++          .on_click(toggle).on_key_down((event, cx) => {
++            if (event.keystroke === "enter" || event.keystroke === "space") {
++              cx.stop_propagation();
++              toggle();
++            }
++          })
++          .child(icon(open ? "chevron-down" : "chevron-right", 11))
++          .child(div().min_w(0).truncate().text_size(12).child(narrow ? String(list.length) : title)))
++          .child(div().flex_1())
++          .when(open && !narrow && list.length > 1, el => el.child(this.button(t, "agent-order", groupedBySpace() ? "layers" : "clock", "Agent 排序",
 +            () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
 +      }
 +      case "tools":
