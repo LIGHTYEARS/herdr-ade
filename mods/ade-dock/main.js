@@ -56,27 +56,36 @@ export default class Dock extends View {
     }
     return bar
       .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(state,
-        label + " " + count, t[state], () => {
+        label + " " + count, state === "blocked" && count > 0 ? t.blocked : t.muted, () => {
           run("layout.select", { stack: "panel-body", child: "ade-inbox" });
           run("layout.show", { id: "panel" });
         })));
   }
 
   inbox(t, all) {
+    const inbox = v_flex().size_full().min_h(0).p(12).gap(8).bg(t.background).text_size(12).text_color(t.foreground)
+      .child(div().font_semibold().text_size(15).child("Agent 收件箱"));
+    if (!all.length) {
+      this.filter = null;
+      return inbox.child(div().text_color(t.muted).child("Agent 汇报状态后会显示在这里"));
+    }
+
+    const counts = new Map();
+    for (const agent of all) counts.set(agent.status, (counts.get(agent.status) ?? 0) + 1);
+    const filters = [[null, "全部"], ...states.filter(([state]) => counts.has(state) || this.filter === state)];
     const context = new Map(spaces().map((space) => [space.id, space]));
     const stateRank = (agent) => states.findIndex(([state]) => state === agent.status);
     const rows = all.filter((agent) => !this.filter || this.filter === agent.status)
       .sort((a, b) => stateRank(a) - stateRank(b) || Number(b.pinned) - Number(a.pinned) || b.seq - a.seq);
-    return v_flex().size_full().min_h(0).p(12).gap(8).bg(t.background).text_size(12).text_color(t.foreground)
-      .child(div().font_semibold().text_size(15).child("Agent 收件箱"))
-      .child(h_flex().flex_wrap().gap(3).children([[null, "全部"], ...states].map(([state, label]) => {
-        const count = state ? all.filter((agent) => agent.status === state).length : all.length;
-        return button(state ?? "all", label + " " + count, state ? t[state] : t.accent,
+    return inbox
+      .child(h_flex().flex_wrap().gap(3).children(filters.map(([state, label]) => {
+        const selected = this.filter === state;
+        const count = state ? counts.get(state) ?? 0 : all.length;
+        return button(state ?? "all", label + " " + count, selected ? t.foreground : t.muted,
           (_event, cx) => { this.filter = state; cx.notify(); })
-          .when(this.filter === state, (el) => el.bg(t.selected));
+          .selected(selected).when(selected, el => el.bg(t.surface).font_semibold());
       })))
-      .when(!rows.length, (el) => el.child(div().py(12).text_color(t.muted)
-        .child(all.length ? "此状态下没有 Agent" : "Agent 汇报状态后会显示在这里")))
+      .when(!rows.length, el => el.child(div().text_color(t.muted).child("此状态下没有 Agent")))
       .child(v_flex().id("ade-inbox-rows").flex_1().min_h(0).overflow_y_scrollbar().gap(5).children(rows.map((agent) => {
         const space = context.get(agent.space);
         const status = states.find(([state]) => state === agent.status)?.[1] ?? agent.status;
@@ -90,7 +99,7 @@ export default class Dock extends View {
           })
           .child(h_flex().gap(8).justify_between()
             .child(div().min_w(0).truncate().font_medium().child(agent.pane_name || agent.program?.name || agent.title))
-            .child(div().flex_none().text_color(t[agent.status] ?? t.muted).child(status)))
+            .child(div().flex_none().text_color(agent.status === "blocked" ? t.blocked : t.muted).child(status)))
           .child(div().truncate().text_color(t.muted).text_size(11).child(target));
       })));
   }
