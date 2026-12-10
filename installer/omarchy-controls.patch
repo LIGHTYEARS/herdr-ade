@@ -337,16 +337,59 @@
        .accessibility_label(label).tooltip(label).on_mouse_down("left", stop).on_click(action).child(icon);
      // A full-screen program that paints its own background (black, say) fills the sheet under the
      // active tab: the tab takes that color too, so it still reads as part of the sheet.
-@@ -321,7 +322,7 @@
+@@ -297,15 +298,22 @@
+       const programSheet = c.active && sheetColor;
+       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
+       const squeeze = c.active && narrowTab;
++      const busy = c.status === "working";
++      const attention = c.status === "blocked" || c.status === "done";
++      const activity = busy ? svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)
++        : attention ? div().size(6).rounded_full().bg(t[c.status]) : null;
++      const close = () => div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
++        .accessibility_label("Close tab").tooltip("Close tab").on_mouse_down("left", stop)
++        .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12));
+       const tab = h_flex().id(`tab-${c.id}`).h(tabHeight).px(squeeze ? 4 : columns ? 9 : 13).gap(columns || squeeze ? 5 : 7).when(!columns, el => el.rounded_t(9)).items_center().flex_none().text_size(12.5)
+         .when(columns, el => el.when(Number.isFinite(slotWidth), item => item.max_w(slotWidth)).role("tab").aria_selected(c.active).tab_stop(true).accessibility_label(name).tooltip(name)
+-          .focus(style => style.border_1().border_color(t.accent))
++          .font_medium().border_1().border_color("#00000000").focus(style => style.border_color(t.accent))
+           .on_key_down((event, cx) => {
+             if (event.keystroke === "enter" || event.keystroke === "space") {
+               cx.stop_propagation(); run("tab.select", { id: c.id });
+             }
+           }))
+-        .when(c.active, el => el.bg(sheetColor ?? (columns ? t.selected : t.background)).font_medium().when(columns, tab => tab.font_semibold())
++        .when(c.active, el => el.bg(sheetColor ?? (columns ? t.selected : t.background)).font_medium()
+           .when(!columns && Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
+         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
+         .text_color(ink)
+@@ -321,18 +329,19 @@
            if (from && from !== c.id && shown.some(tab => tab.id === from)) run("tab.move", { id: from, index: i + 1 });
            else run("tab.select", { id: c.id });
          })
 -        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+-        .when(columns && number, el => el.child(div().flex_none().min_w(11).text_size(11.5)
 +        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openDesktopOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-         .when(columns && number, el => el.child(div().flex_none().min_w(11).text_size(11.5)
++        .when(columns && number, el => el.child(div().relative().flex_none().min_w(11).text_size(11.5)
++          .when(c.active && Boolean(activity), n => n.child(div().absolute().bottom(0).left(0).w(9).h(2).bg(t[c.status])))
            .text_color(c.active ? sheetInk ?? t.accent : t.muted).child(String(number))))
          .when(Boolean(program?.icon) && (!columns || !number), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
-@@ -359,10 +360,10 @@
+           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
+         .child(div().min_w(0).when(!columns, el => el.max_w(170)).truncate().child(columns && number ? shortcutName(text) : name))
+         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
+-        .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+-        .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
+-        .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
+-          .accessibility_label("Close tab").tooltip("Close tab")
+-          .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
++        .when(!squeeze && columns, el => el.child(h_flex().size(14).flex_none().items_center().justify_center()
++          .when(c.active, slot => slot.child(close()))
++          .when(!c.active && Boolean(activity), slot => slot.child(activity))))
++        .when(!squeeze && !columns && Boolean(activity), el => el.child(activity))
++        .when(!squeeze && !columns && c.active, el => el.child(close()));
+       return h_flex().id(`tab-slot-${c.id}`).relative().h(tabHeight).items_start().flex_none()
+         .when(c.active && !compact && !columns, el => el.px(9))
+         // A rename or status dot on this or an earlier tab can push the active one out.
+@@ -359,10 +368,10 @@
      const hiddenLeft = this.edges.left.filter(id => ids.has(id)), hiddenRight = this.edges.right.filter(id => ids.has(id));
      // How many tabs are off that side; a click lists them.
      const more = (side, hidden) => div().h(tabHeight).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
@@ -359,7 +402,7 @@
            height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
          .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
      const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
-@@ -373,7 +374,7 @@
+@@ -373,7 +382,7 @@
      const panelButton = (id, label, icon) => {
        const on = panel && !panel.hidden && body?.active === id;
        return h_flex().id(`panel-${id}`).h(columns ? tabHeight : 28).px(9).gap(6).flex_none().items_center()
@@ -368,7 +411,7 @@
          .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
          .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
          .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-@@ -391,7 +392,7 @@
+@@ -391,7 +400,7 @@
        .on_mouse_up("left", () => { this.pressed = null; })
        .on_scroll_wheel((e, cx) => { this.wheel(e); this.measure(cx); })
        .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(tabHeight).self_end().flex_none().items_center()
@@ -377,7 +420,7 @@
            .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
            .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
            .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
-@@ -404,7 +405,7 @@
+@@ -404,7 +413,7 @@
          .when(hiddenRight.length > 0, el => el.child(fade("right"))))
        .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
        .child(div().h(tabHeight).self_end().flex_none().flex().items_center()
@@ -706,16 +749,18 @@
                .text_size(12.5)
 --- a/omarchy-toast/main.js
 +++ b/omarchy-toast/main.js
-@@ -24,7 +24,7 @@
+@@ -24,9 +24,8 @@
        .px(18)
        .gap(12)
        .items_center()
 -      .bg(t.popover)
-+      .border_1().border_color(t.border).bg(t.popover)
++      .when(Boolean(p.body), el => el.tooltip(p.body))
        .cursor_pointer()
-       .hover((s) => s.bg(t.hover))
+-      .hover((s) => s.bg(t.hover))
        .on_click(() => {
-@@ -40,7 +40,7 @@
+         if (p.action?.name) run(p.action.name, p.action.args ?? {});
+         closeOverlay(p.overlay);
+@@ -40,7 +39,7 @@
            .when(!login && Boolean(p.body), (el) => el.child(text(p.body).text_size(12).text_color(t.muted)))
            .when(Boolean(login), (el) => el.child(h_flex().gap(8).items_center()
              .child(div().flex_1().min_w(0).truncate().tooltip(command).text_size(12).text_color(t.muted).child(command))
@@ -724,11 +769,6 @@
                .text_size(12).text_color(t.foreground).cursor_pointer().hover(s => s.bg(t.hover))
                .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(command); this.copied = true; cx.notify(); })
                .child(this.copied ? "Copied" : "Copy")))),
---- a/omarchy-toast/mod.json
-+++ b/omarchy-toast/mod.json
-@@ -1 +1 @@
--{ "place": "none" }
-+{ "place": "none", "overlay": { "kind": "popup", "frame": "none" } }
 --- a/omarchy-menu/mod.json
 +++ b/omarchy-menu/mod.json
 @@ -1 +1 @@

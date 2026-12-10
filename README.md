@@ -51,7 +51,7 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 
 ## Omarchy 风格
 
-工作台采用直角。面板、标签、列表选中行、输入框、按钮和 ADE 浮层的圆角半径统一为 0。键盘焦点用强调色描边表示。连接状态圆点、进度环和 macOS 窗口按钮沿用各自的形状。
+工作台采用直角。面板、标签、列表选中行、输入框、按钮和 ADE 浮层的圆角半径统一为 0。键盘焦点用强调色描边表示。连接状态圆点、进度环和 macOS 窗口按钮沿用各自的形状。Herdr 0.1.21 为通知绘制外框，通知 mod 负责正文、状态点和操作。
 
 `herdr-ade-omarchy` 是同一套 ADE 操作的另一种外观。它使用 Tokyo Night 配色、方角描边、分块侧栏、顶部状态栏，以及 Tokyo Night 的落日湖景壁纸。工具栏显示当前机器、工作区和 Git 分支。点击机器名称即可打开与 `Ctrl+B m` 相同的选择器。侧栏按机器显示工作区数量，默认展开当前机器，也可以手动展开其他机器。点击底部的 Agents 行可展开列表，有待处理的 Agent 时，折叠行也会显示数量。
 
@@ -77,3 +77,13 @@ python3 verify_native.py
 `verify.py` 驱动运行中的 App，在独立测试工作区验证拓扑、终端列宽、编辑器、Agent 跳转及前缀的字节转发，完成后恢复原来的工作区和焦点。它走与按键相同的 mod 命令处理器，物理按键事件需要 macOS 窗口输入工具验证。`verify_native.py` 用独立配置和状态启动临时的 TUI 服务，验证 App 转发的前缀能在 TUI 中新建标签。
 
 设计参考了 Gallery 的 [Tmux prefix](https://herdr.dev/mods/herdrdev/tmux-prefix/) 和 [Dynamic Board](https://herdr.dev/layouts/Isitea/herdr-dynamic-board/)。运行时接口以本机的 `~/.config/herdr-app/AGENTS.md`、`herdr.d.ts`、`herdr-app commands` 及 `hc schema` 为准。
+
+### 动态界面验收
+
+在独立的 Omarchy 验收窗口运行下面的命令。将 `HERDR_APP_HOME` 指向该窗口的配置目录。截图只保存到指定的本地新目录，画面可能包含已连接机器的工作区名称。
+
+```sh
+python3 verify_ui.py --check-pixels /tmp/herdr-ui-review-$(date +%s)
+```
+
+脚本创建六个临时本机工作区，在其中一个打开九个标签，依次检查列表首尾、搜索与筛选、重命名校验、关闭确认、分屏聚焦与缩放、复制模式、Files / Changes 和收件箱。一个临时终端通过 OSC 7501 上报运行、待处理和完成状态。检查还会在跳转列表打开时关闭前一个标签，确认回车仍进入原本高亮的目标。结束时清理临时工作区并恢复入口焦点。`--check-pixels` 使用 ImageMagick 比较帮助浮层在首页和末页的实绘边界。键鼠输入、远端机器切换以及宿主设置界面的响应速度需在对应环境单独验证。

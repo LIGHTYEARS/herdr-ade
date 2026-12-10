@@ -3,7 +3,7 @@ import { shortcutName, workspacesByMachine } from "./shortcut-label.js";
 import { openNameDialog, renameTarget } from "./naming.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
-import { h_flex, v_flex, Button, Input, InputState } from "gpui-base";
+import { h_flex, v_flex, Button, Input, InputState, ScrollHandle } from "gpui-base";
 import { agents, checking, closeOverlay, focused, hc, machines, nextCommand, notify,
   panes, props, run, spaces } from "herdr";
 import { TUI_TAB, runAppCommand, showConfigurationStatus } from "./app-commands.js";
@@ -16,10 +16,10 @@ let parkedCopy;
 
 const headers = {
   prefix: ["Ctrl+B", "? 全部快捷键　Esc 关闭"],
-  help: ["TUI 快捷键", "/ 筛选 · Esc 退出"],
+  help: ["TUI 快捷键", "↑↓ 浏览　/ 搜索　Esc 退出"],
   machines: ["切换机器", "1–9 直达　↑↓ 选择　↵ 进入"],
   navigate: ["当前机器的工作区", "1–9 直达　↑↓ 预览　↵ 进入"],
-  goto: ["跳转", "/ 搜索 · j/k 移动 · b/w/i/d 筛选状态 · Enter 打开"],
+  goto: ["跳转", "/ 搜索　b/w/i/d 筛选　↵ 打开"],
   resize: ["调整窗格", "h/j/k/l 或方向键 · Enter / Esc 退出"],
   newTab: ["新标签", "Enter 创建 · Esc 取消"],
   newSpace: ["新工作区", "Enter 创建 · Esc 取消"],
@@ -53,13 +53,12 @@ export default class Prefix extends View {
     this.query = "";
     this.filter = null;
     this.searching = false;
-    this.rowScroll = 0;
+    this.listScroll = ScrollHandle.new();
     this.input = InputState.new({ placeholder: initial?.naming ? "输入名称" : "输入搜索内容" });
     this.input.on("change", (_event, cx) => {
       this.query = this.input.value();
       if (this.mode === "goto") this.filter = null;
-      this.index = 0;
-      this.rowScroll = 0;
+      this.selectIndex([], 0);
       cx.notify();
     });
     this.input.on("focus", (_event, cx) => { this.inputFocused = true; cx.notify(); });
@@ -105,6 +104,7 @@ export default class Prefix extends View {
 
   close() {
     this.copyMode?.close();
+    this.listScroll.release();
   }
 
   dismiss() {
@@ -197,7 +197,7 @@ export default class Prefix extends View {
     if (query !== this.query) {
       this.query = query;
       if (this.mode === "goto") this.filter = null;
-      this.index = this.rowScroll = 0;
+      this.selectIndex([], 0);
     }
     cx.notify();
     return true;
@@ -218,7 +218,6 @@ export default class Prefix extends View {
   enterMode(name, cx) {
     this.mode = name;
     this.index = 0;
-    this.rowScroll = 0;
     this.query = "";
     this.filter = null;
     this.searching = false;
@@ -242,11 +241,11 @@ export default class Prefix extends View {
         this.copyMode = new CopyMode(this.origin.terminal);
       }
     }
-    const rows = this.rows();
+    const rows = this.buildRows();
+    this.listCapacity = Math.min(rows.length, name === "goto" ? 8 : 12);
     const current = name === "machines" ? this.machineNames.indexOf(this.machine)
       : rows.findIndex(row => row.id === (name === "goto" ? focused()?.pane : focused()?.space));
-    this.index = Math.max(current, 0);
-    this.rowScroll = Math.max(0, this.index - 4);
+    this.selectIndex(rows, current);
     cx.notify();
   }
 
@@ -316,7 +315,25 @@ export default class Prefix extends View {
     });
   }
 
+  selectIndex(rows, index) {
+    this.index = Math.max(0, Math.min(rows.length - 1, index));
+    this.selectedId = rows[this.index]?.id;
+    this.listScroll.scroll_to_item(this.index);
+  }
+
   rows() {
+    const rows = this.buildRows();
+    // Tabs and agents can disappear while the picker still has keyboard focus.
+    if (this.selectedId && rows[this.index]?.id !== this.selectedId) {
+      const moved = rows.findIndex(row => row.id === this.selectedId);
+      this.selectIndex(rows, moved >= 0 ? moved : this.index);
+    } else {
+      this.selectedId = rows[this.index]?.id;
+    }
+    return rows;
+  }
+
+  buildRows() {
     const query = this.query.toLowerCase();
     const matches = (value) => value.toLowerCase().includes(query);
     if (this.mode === "tui") {
@@ -343,20 +360,31 @@ export default class Prefix extends View {
         command: "space.select", args: { id: space.id } }));
     }
     if (this.mode === "goto") {
-      const allPanes = panes();
-      const allAgents = agents();
-      return spaces().flatMap((space) => space.tabs.flatMap((tab) => [
-        ...allPanes.filter((pane) => pane.tab === tab.id).map((pane) => ({
-          id: pane.pane, label: pane.name || pane.program?.name || pane.title || tab.name,
-          group: space.id, detail: [space.machine, space.name, tab.name, pane.branch, pane.cwd].filter(Boolean).join(" / "),
-          status: pane.status, command: "pane.focus", args: { pane: pane.pane },
-        })),
-        ...allAgents.filter((agent) => agent.tab === tab.id && !allPanes.some((pane) => pane.terminal === agent.address))
-          .map((agent) => ({ id: agent.address, label: agent.title || agent.program.name, group: space.id,
-            detail: [space.machine, space.name, tab.name].filter(Boolean).join(" / "),
-            status: agent.status, command: "agent.focus", args: { terminal: agent.address } })),
-      ])).filter((row) => (!this.filter || row.status === this.filter) &&
-        matches([row.label, row.detail, statuses[row.status]].join(" ")));
+      const byTab = new Map();
+      const visible = new Set();
+      const add = (item, command, args, label, id) => {
+        if (!byTab.has(item.tab)) byTab.set(item.tab, []);
+        byTab.get(item.tab).push({ id, label, command, args, status: item.status, branch: item.branch, cwd: item.cwd });
+      };
+      for (const pane of panes()) {
+        visible.add(pane.terminal);
+        add(pane, "pane.focus", { pane: pane.pane }, pane.name || pane.program?.name || pane.title, pane.pane);
+      }
+      for (const agent of agents()) {
+        if (!visible.has(agent.address)) {
+          add(agent, "agent.focus", { terminal: agent.address }, agent.title || agent.program?.name, agent.address);
+        }
+      }
+      return spaces().flatMap(space => space.tabs.flatMap(tab => {
+        const targets = byTab.get(tab.id) ?? [];
+        return targets.map(row => {
+          const label = tab.name && !/^\d+$/.test(tab.name) ? tab.name : row.label || tab.name;
+          const pane = row.label && row.label !== label ? row.label : null;
+          return { ...row, group: space.id, label: targets.length > 1 && pane ? label + " · " + pane : label,
+            detail: [space.machine || "本机", space.name, pane || (tab.name !== label ? tab.name : null)].filter(Boolean).join(" / ") };
+        });
+      })).filter(row => (!this.filter || row.status === this.filter) &&
+        matches([row.label, row.detail, row.cwd, row.branch, statuses[row.status]].join(" ")));
     }
     if (this.mode === "help" || this.mode === "prefix") {
       const keys = this.mode === "help" ? Object.keys(bindings) : common;
@@ -369,8 +397,7 @@ export default class Prefix extends View {
 
   move(rows, step) {
     if (!rows.length) return;
-    this.index = Math.min(rows.length - 1, Math.max(0, this.index + step));
-    this.rowScroll = Math.min(this.index, Math.max(this.rowScroll, this.index - 4));
+    this.selectIndex(rows, this.index + step);
   }
 
   key(event, cx) {
@@ -384,7 +411,7 @@ export default class Prefix extends View {
       if (this.mode === "help") {
         const steps = { up: -1, down: 1, "ctrl-p": -1, "ctrl-n": 1, pageup: -8, pagedown: 8 };
         if (Object.hasOwn(steps, key)) {
-          this.scrollRows(steps[key], this.rows().length);
+          this.move(this.rows(), steps[key]);
           cx.stop_propagation();
           return cx.notify();
         }
@@ -400,10 +427,10 @@ export default class Prefix extends View {
       }
       if (this.form) return this.dismiss();
       this.searching = false;
-      if (this.mode === "help") {
+      if (this.mode === "help" || this.mode === "goto") {
         this.input.set_value("");
         this.query = "";
-        this.rowScroll = 0;
+        this.selectIndex([], 0);
       }
       this.handle.focus();
       cx.stop_propagation();
@@ -423,13 +450,13 @@ export default class Prefix extends View {
         if (directions[key] && this.origin?.pane) run("pane.resize", { pane: this.origin.pane, direction: directions[key], px: 20 });
         return;
       }
-      if (key === "/" && !["navigate", "machines"].includes(this.mode)) return this.beginSearch(cx);
+      if (key === "/" && ["goto", "help"].includes(this.mode)) return this.beginSearch(cx);
       if (this.mode === "help") {
         if (key === "?" || key === "enter") return this.exitMode(cx);
         const count = this.rows().length;
         const steps = { up: -1, k: -1, down: 1, j: 1, pageup: -8, pagedown: 8,
           home: -count, end: count };
-        if (Object.hasOwn(steps, key)) this.scrollRows(steps[key], count);
+        if (Object.hasOwn(steps, key)) this.move(this.rows(), steps[key]);
         return cx.notify();
       }
       const rows = this.rows();
@@ -447,7 +474,7 @@ export default class Prefix extends View {
       }
       if (key === "enter") {
         if (rows[this.index]) return this.action(rows[this.index], cx);
-        return this.dismiss();
+        return;
       }
       if (this.mode === "navigate") {
         if (key === "up" || key === "down") {
@@ -469,7 +496,7 @@ export default class Prefix extends View {
         this.move(rows, step);
       } else if (this.mode === "goto" && Object.hasOwn(filterKeys, key)) {
         this.filter = filterKeys[key];
-        this.index = this.rowScroll = 0;
+        this.selectIndex([], 0);
       } else if (this.mode === "goto" && ["left", "right"].includes(key)) {
         const groups = [...new Set(rows.map((row) => row.group))];
         const target = groups[groups.indexOf(rows[this.index]?.group) + (key === "left" ? -1 : 1)];
@@ -486,62 +513,74 @@ export default class Prefix extends View {
     }
   }
 
-  scrollRows(delta, count) {
-    this.rowScroll = Math.max(0, Math.min(count - 5, this.rowScroll + delta));
-  }
-
   render(cx) {
     const t = desktopTheme();
-    const [heading, hint] = headers[this.mode];
+    const [heading, defaultHint] = headers[this.mode];
+    const hint = this.searching && this.mode === "goto" ? "↑↓ 选择　↵ 打开　Esc 清除"
+      : this.searching && this.mode === "help" ? "↑↓ 浏览　Esc 清除" : defaultHint;
     const titles = { "space.rename": "重命名工作区", "tab.rename": "重命名标签", "pane.rename": "重命名窗格" };
     const title = this.mode === "navigate" ? (this.machine ?? "本机") + " 的工作区"
       : titles[this.form?.command] ?? heading;
     const rows = this.rows();
     const preview = this.mode === "navigate" ? spaces().find((space) => space.id === rows[this.index]?.id) : null;
     const showingBindings = this.mode === "prefix" || this.mode === "help";
-    const renderRow = (row) =>
-          h_flex().id(row.id).min_h(24).flex_none().px(6).gap(6).items_center().rounded(t.corner(4))
-            .when(row === rows[this.index] && !showingBindings, (r) => r.bg(t.selected))
-            .when(this.mode !== "help", (r) => r.hover((r) => r.bg(t.hover))
-              .cursor_pointer().on_click((_event, cx) => this.action(row, cx)))
-            .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 42 : 29).h(18)
-              .flex_none().items_center().justify_center().rounded(t.corner(4)).bg(t.surface).text_size(11).text_color(t.muted).child(keycap(row.detail))))
-            .when(Boolean(row.number), el => el.child(div().w(19).flex_none().text_color(t.muted).child(String(row.number))))
-            .child(div().flex_1().truncate().child(row.label))
-            .when(row.current, el => el.child(div().flex_none().text_color(t.accent).accessibility_label("当前").child("✓")))
-            .when(!showingBindings, el => el.child(div().truncate().text_color(t.muted).child(row.detail)));
+    const jumping = this.mode === "goto";
+    const rowHeight = jumping ? 42 : 26;
+    const listMode = ["help", "goto", "machines", "navigate", "tui"].includes(this.mode);
+    const visibleRows = this.searching || this.filter ? this.listCapacity : Math.min(rows.length, jumping ? 8 : 12);
+    const renderRow = (row, index) => {
+      const item = h_flex().id(row.id).h(rowHeight).flex_none().px(6).gap(6).items_center().rounded(t.corner(4))
+        .when(this.mode !== "prefix" && index === this.index, el => el.bg(t.selected))
+        .when(this.mode !== "help", el => el.hover(style => style.bg(t.hover)).cursor_pointer()
+          .on_click((_event, cx) => this.action(row, cx)))
+        .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 42 : 29).h(18)
+          .flex_none().items_center().justify_center().rounded(t.corner(4)).bg(t.surface).text_size(11)
+          .text_color(t.muted).child(keycap(row.detail))))
+        .when(Boolean(row.number), el => el.child(div().w(19).flex_none().text_color(t.muted).child(String(row.number))));
+      if (jumping) {
+        const status = statuses[row.status];
+        return item.tooltip([row.detail, row.cwd].filter(Boolean).join(" · "))
+          .child(v_flex().min_w(0).flex_1()
+            .child(div().truncate().font_medium().child(row.label))
+            .child(div().truncate().text_size(11).text_color(t.muted).child(row.detail)))
+          .when(Boolean(status), el => el.child(div().flex_none().text_size(11).text_color(t.muted).child(status)));
+      }
+      return item.child(div().min_w(0).flex_1().truncate().child(row.label))
+        .when(row.current, el => el.child(div().flex_none().text_color(t.accent).accessibility_label("当前").child("✓")))
+        .when(!showingBindings, el => el.child(div().max_w(170).truncate().text_color(t.muted).child(row.detail)));
+    };
     const invalidName = this.form?.rename && !this.form.allowEmpty && !this.input.value().trim();
     const middle = Math.ceil(rows.length / 2);
     return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 12 : 9).gap(this.form ? 9 : 5)
       .rounded(t.corner(8)).border_1().border_color(t.border).bg(t.popover).text_size(12).text_color(t.foreground)
       .on_key_down((event, cx) => this.key(event, cx))
-      .child(h_flex().gap(12).justify_between().items_center()
-        .child(div().font_semibold().text_size(14).child(title))
+      .child(h_flex().flex_none().gap(12).justify_between().items_center()
+        .child(div().min_w(0).truncate().font_semibold().text_size(14).child(title))
         .when(!this.form, el => el.child(div().truncate().text_color(t.muted).child(hint))))
+      .when(jumping && Boolean(this.filter), el => el.child(div().text_color(t.muted)
+        .child(statuses[this.filter] + " · " + rows.length + " 项　　A 全部")))
       .when(Boolean(preview), (el) => el.child(div().truncate().text_color(t.muted)
         .child("标签　" + (preview.tabs.map(tab => tab.name || tab.id).join(" · ") || "无"))))
       .when(this.searching, (el) => el.child(this.form
         ? div().rounded(t.corner(6)).overflow_hidden().bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)
           .px(10).child(Input.new(this.input).h(30).accessibility_label(title))
-        : Input.new(this.input).h(30).border_1().border_color(t.accent)))
-      .when(Boolean(this.form), (el) => el.child(h_flex().justify_end()
-        .child(Button.new("cancel").px(12).py(6).mr(8).rounded(t.corner(5)).bg(t.surface)
-          .focus(s => s.border_1().border_color(t.accent)).accessibility_label("取消")
+        : Input.new(this.input).h(30).flex_none().px(8).bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)))
+      .when(Boolean(this.form), (el) => el.child(h_flex().items_center()
+        .child(div().min_w(0).flex_1().text_color(t.muted).child(invalidName ? "名称不能为空" : ""))
+        .child(Button.new("cancel").px(12).py(6).mr(8).rounded(t.corner(5)).border_1().border_color(t.surface).bg(t.surface)
+          .focus(s => s.border_color(t.accent)).accessibility_label("取消")
           .cursor_pointer().active(s => s.bg(t.selected)).hover(s => s.bg(t.hover)).on_click(() => this.dismiss()).child("取消"))
-        .child(Button.new("create").disabled(Boolean(invalidName)).when(invalidName, el => el.opacity(0.5)).px(12).py(6).rounded(t.corner(5)).bg(t.accent).text_color(t.background)
-          .focus(s => s.border_1().border_color(t.foreground)).accessibility_label(this.form.rename ? "保存" : "创建")
+        .child(Button.new("create").disabled(Boolean(invalidName)).when(invalidName, el => el.opacity(0.5)).px(12).py(6).rounded(t.corner(5)).border_1().border_color(t.accent).bg(t.accent).text_color(t.background)
+          .focus(s => s.border_color(t.foreground)).accessibility_label(this.form.rename ? "保存" : "创建")
           .active(s => s.opacity(0.8)).cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
-      .when(!rows.length && (this.mode === "goto" || this.mode === "help") && (this.query || this.filter),
-        el => el.child(div().px(6).py(5).text_color(t.muted).child("没有匹配项")))
       .when(this.mode === "copy", (el) => el.child(div().text_color(t.accent).child(this.copyMode?.label() ?? "")))
       .when(this.mode === "prefix", (el) => el.child(h_flex().gap(12)
         .child(v_flex().flex_1().min_w(0).children(rows.slice(0, middle).map(renderRow)))
         .child(v_flex().flex_1().min_w(0).children(rows.slice(middle).map(renderRow)))))
-      .when(this.mode !== "prefix" && rows.length > 0, (el) => el.child(v_flex().id("ade-key-rows").min_h(0).flex_1().overflow_y_scrollbar()
-        .on_scroll_wheel((event, cx) => {
-          this.scrollRows(Math.sign(-event.delta.y), rows.length);
-          cx.notify();
-        })
-        .children(rows.slice(this.rowScroll).map(renderRow))));
+      .when(listMode, el => el.child(v_flex().id("ade-key-rows").min_h(0)
+        .h(Math.max(1, visibleRows) * rowHeight).overflow_y_scrollbar().mode("hover").track_scroll(this.listScroll)
+        .when(!rows.length, list => list.child(div().px(6).py(5).text_color(t.muted)
+          .child(this.query || this.filter ? "没有匹配项" : "暂无可选项")))
+        .children(rows.map(renderRow))));
   }
 }

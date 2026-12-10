@@ -74,6 +74,7 @@ export function runAppCommand(command, args, origin) {
     }
     if (!panel.hidden && stack.active === args.child) run("layout.hide", { id: "panel" });
     else {
+      if (args.child === "ade-inbox") setShared("ade.inbox.filter", null);
       run("layout.select", { stack: "panel-body", child: args.child });
       run("layout.show", { id: "panel" });
     }
