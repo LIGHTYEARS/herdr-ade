@@ -90,6 +90,10 @@ def _omarchy_layout(base):
 
 def _desktop_chrome(tree):
     """Move the shared toolbar above both columns, including on existing installs."""
+    # The separate toolbar owns the title-bar space. Fit the 35px tabs plus their border.
+    tabs = _node(tree, "tabs")
+    if tabs["content"].get("mod") in {"sheet-tabs", "ade-sheet-tabs"} and tabs.get("size") == {"px": 46}:
+        tabs["size"] = {"px": 37}
     sidebar = _node(tree, "sidebar")
     spaces = _node(sidebar, "spaces")
     spaces["content"].setdefault("props", {})["shortcutBadges"] = True
