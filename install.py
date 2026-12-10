@@ -63,8 +63,6 @@ def omarchy_layout(base):
         "background": {"image": str(WALLPAPER), "fit": "cover"},
         "gap": 10,
         "padding": 10,
-        "font": "JetBrains Mono",
-        "ui_font": "JetBrains Mono",
         "terminal_padding": [10, 12],
     })
     tree["options"].pop("pane_gaps", None)
@@ -126,11 +124,15 @@ def install_omarchy(base, backup):
     preview = APP / OMARCHY_PREVIEW
     shutil.copy2(SOURCE / "assets/omarchy/preview.png", preview)
     tree = read_json(derived) if derived.exists() else omarchy_layout(base)
-    if tree.get("preview") != str(OMARCHY_PREVIEW):
+    updated = {**tree, "preview": str(OMARCHY_PREVIEW)}
+    # Older ADE installations pinned both fonts, overriding the Settings pickers.
+    for key in ("font", "ui_font"):
+        if updated.get(key) == "JetBrains Mono":
+            updated.pop(key)
+    if tree != updated or not derived.exists():
         if derived.exists():
             shutil.copy2(derived, backup / derived.name)
-        tree["preview"] = str(OMARCHY_PREVIEW)
-        write_json(derived, tree)
+        write_json(derived, updated)
 
 
 def install():
