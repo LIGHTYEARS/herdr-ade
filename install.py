@@ -50,6 +50,7 @@ def stage_mods(app, stage):
     mods.mkdir()
     sources = {
         "ade-prefix": SOURCE / "mods/ade-prefix",
+        "ade-neovim": SOURCE / "mods/ade-neovim",
         "ade-dock": SOURCE / "mods/ade-dock",
         "ade-sheet-side": app / "mods/sheet-side",
         "ade-sheet-tabs": app / "mods/sheet-tabs",
@@ -62,6 +63,8 @@ def stage_mods(app, stage):
         for path in source.iterdir():
             if path.suffix in {".js", ".json"} and path.name != "jsconfig.json":
                 shutil.copyfile(path, target / path.name)
+
+    shutil.copyfile(SOURCE / "mods/ade-neovim/bridge.py", mods / "ade-neovim/bridge.py")
 
     # Herdr resolves relative imports inside each mod's own directory.
     for name in ("ade-sheet-side", "ade-sheet-tabs"):

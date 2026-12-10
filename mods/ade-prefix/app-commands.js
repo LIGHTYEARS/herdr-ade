@@ -78,6 +78,17 @@ export function runAppCommand(command, args, origin) {
       run("layout.select", { stack: "panel-body", child: args.child });
       run("layout.show", { id: "panel" });
     }
+  } else if (command === "neovim") {
+    const space = spaces().find(s => s.id === origin?.space);
+    if (!space) throw Error("请先选择一个工作区");
+    const editor = panes().find(p => p.mod === "ade-neovim" && space.tabs.some(t => t.id === p.tab));
+    if (editor) {
+      run("tab.select", { id: editor.tab });
+      run("pane.focus", { pane: editor.pane });
+    } else {
+      run("tab.new", { space: space.id, name: "Neovim", mod: "ade-neovim",
+        props: { space: space.id, machine: space.machine, folder: origin.cwd || space.folder || "" } });
+    }
   } else if (command === "tui") {
     const machine = args.machine ?? null;
     const available = spaces().filter((space) => (space.machine ?? null) === machine);
