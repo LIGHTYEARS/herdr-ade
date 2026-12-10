@@ -450,7 +450,14 @@ export default class Neovim extends View {
     const mode = ({n:"NORMAL", i:"INSERT", v:"VISUAL", V:"VISUAL LINE", R:"REPLACE", "\x16":"VISUAL BLOCK"})[m.mode] || m.mode;
     row.child(div().font_medium().text_color(m.mode === "n" ? t.muted : t.accent).child(mode));
     const doc = this.documents.get(m.active)?.spec;
-    if (doc?.diagnostic) {
+    if (this.notice) {
+      const details = this.notice;
+      const first = details.split(/\r?\n/, 1)[0];
+      const summary = first.split("Lua callback: ").pop().replace(/^.*?:\d+: (?=\S)/, "");
+      row.child(div().id("editor-notice").ml(6).flex_1().min_w(0).truncate()
+        .cursor_pointer().tooltip("复制完整错误信息").on_click((_, cx) => cx.write_to_clipboard(details))
+        .child(summary || "Neovim 消息"));
+    } else if (doc?.diagnostic) {
       row.child(div().ml(6).flex_1().min_w(0).truncate().tooltip(doc.diagnostic.message).child(doc.diagnostic.message));
     } else row.child(div().flex_1());
     if (doc) row.child(div().px(5).child(doc.cursor[0] + ":" + (doc.cursor[1] + 1)))
@@ -482,7 +489,6 @@ export default class Neovim extends View {
         .child(resizable_panel().size_range(150).child(v_flex().size_full().min_h(0).child(this.layout(m.layout)))));
     } else body.child(this.layout(m.layout));
     root.child(body);
-    if (this.notice) root.child(div().px(8).child(this.notice));
     root.child(this.statusbar(m));
     if (m.completion?.items.length && !m.picker) {
       const edge = m.explorer ? Number(shared("ade.neovim.explorer.width")) || 240 : 0;

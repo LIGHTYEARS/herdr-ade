@@ -6,7 +6,6 @@ from pathlib import Path
 import secrets
 import select
 import shlex
-import shutil
 import socket
 import subprocess
 import sys
@@ -34,18 +33,20 @@ def launch(machine, folder):
 
 
 def neovim(machine, folder):
+    # Start the same login shell on either machine. Reserve the RPC streams
+    # before loading user profiles: banners belong on stderr, and profile
+    # scripts must never read a byte intended for MessagePack.
+    folder = (folder or ".") if machine else os.path.abspath(folder or os.path.expanduser("~"))
+    start = 'cd -- "$1" && exec nvim --embed --headless <&3 >&4 3<&- 4>&-'
+    editor = "exec " + shlex.join(["/bin/sh", "-c", start, "herdr-neovim", folder])
+    login = 'exec "${SHELL:-/bin/sh}" -lc "$1" 3<&0 4>&1 </dev/null >&2'
+    argv = ["/bin/sh", "-c", login, "herdr-neovim", editor]
     if machine:
         if machine.startswith("-") or any(c.isspace() for c in machine):
             raise ValueError("无效的 SSH 目标")
-        command = "exec nvim --embed --headless"
-        if folder:
-            command = "cd " + shlex.quote(folder) + " && " + command
         argv = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                "--", machine, command]
-    else:
-        argv = [shutil.which("nvim") or "/opt/homebrew/bin/nvim", "--embed", "--headless"]
-    return subprocess.Popen(argv, cwd=None if machine else folder or os.path.expanduser("~"),
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                "--", machine, "exec " + shlex.join(argv)]
+    return subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 def forward(peer, incoming, machine, folder):

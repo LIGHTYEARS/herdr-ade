@@ -48,13 +48,13 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 
 工作区需要 Neovim 0.11+，文件搜索与项目树需要 snacks.nvim。本机需要 Python 3、msgpack（可使用 pip 自带版本）以及访问远端机器的 SSH 连接。大文件会在光标附近分段加载。插件专用虚拟文字、终端缓冲区和未适配的插件浮窗有显示限制。块选择的矩形高亮需要下节的宿主扩展。
 
-用 `python3 verify_neovim.py` 可在临时目录验证 Unicode 编辑、中文提交与替换、撤销、保存、块选择、诊断和分屏。
+编辑器在工作区机器上通过用户的登录 shell 启动，继承其中配置的开发工具。Neovim 消息显示在状态栏，点击提示可复制完整错误。
+
+`python3 verify_neovim.py` 验证编辑协议。用 `python3 verify_neovim.py --go SSH目标` 验证实际工作流：在远端创建临时 Go 项目，用远端个人配置从项目树打开 `main.go`，等待 gopls 附着并确认它能返回 `main` 符号。
 
 #### macOS 宿主的矩形选区
 
 官方 Herdr App 0.1.21 给 mod 提供单选区接口。按 `Ctrl+V` 后，Neovim 仍会按矩形范围复制或删除；官方 App 只能标出光标所在字符。仓库的 [宿主补丁](installer/editor-selections.patch) 给 GPUI Editor 加上多段选区接口。它根据 Neovim 的屏幕列，按行标出选中的文字，支持 Tab、中文和 emoji。
-
-本机的独立构建名为 `Herdr ADE.app`，与官方 App 共用工作区和配置。切换宿主前请用 `:w` 保存打开的 Neovim 缓冲区，退出当前 App 后再打开另一份。
 
 补丁基于 [Herdr App v0.1.21](https://github.com/herdrdev/herdr-app/tree/v0.1.21)，构建使用与该版本 CI 一致的 Rust 1.95.0 和 Zig 0.16.0。在该 tag 的干净检出中执行：
 
