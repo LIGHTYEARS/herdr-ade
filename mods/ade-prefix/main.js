@@ -40,7 +40,8 @@ function fail(error) {
 }
 
 export default class Prefix extends View {
-  init(_props, cx) {
+  init(_initial, cx) {
+    const initial = props();
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.mode = "prefix";
@@ -50,7 +51,7 @@ export default class Prefix extends View {
     this.filter = null;
     this.searching = false;
     this.rowScroll = 0;
-    this.input = InputState.new({ placeholder: "输入搜索内容" });
+    this.input = InputState.new({ placeholder: initial?.naming ? "输入名称" : "输入搜索内容" });
     this.input.on("change", (_event, cx) => {
       this.query = this.input.value();
       if (this.mode === "goto") this.filter = null;
@@ -60,8 +61,17 @@ export default class Prefix extends View {
     });
     this.input.on("submit", (_event, cx) => this.submit(cx));
     if (checking()) return;
+    if (initial?.naming) {
+      const { mode, form, value, selectAll } = initial.naming;
+      this.mode = mode;
+      this.form = form;
+      this.defaultName = value;
+      this.input.set_value(value);
+      this.input.set_selected_range({ start: selectAll ? 0 : value.length, end: value.length });
+      this.beginSearch(cx);
+    }
     const tab = spaces().flatMap((space) => space.tabs).find((tab) => tab.id === this.origin?.tab);
-    if (tab?.name.startsWith(TUI_TAB + " / ") && this.origin?.terminal) {
+    if (!this.form && tab?.name.startsWith(TUI_TAB + " / ") && this.origin?.terminal) {
       this.tuiKeys = [];
       this.forwardPrefix(cx);
     }
@@ -152,11 +162,11 @@ export default class Prefix extends View {
     this.openName(cx, false);
   }
 
-  openName(cx, selectAll) {
-    this.input.set_value(this.defaultName);
-    const end = this.defaultName.length;
-    this.input.set_selected_range({ start: selectAll ? 0 : end, end });
-    this.beginSearch(cx);
+  openName(_cx, selectAll) {
+    const naming = { mode: this.mode, form: this.form, value: this.defaultName, selectAll };
+    this.dismiss();
+    openOverlay({ mod: "ade-prefix", kind: "popup", at: "top", offset: 108,
+      width: 420, height: 0.6, props: { naming } });
   }
 
   submit(cx) {
@@ -541,7 +551,7 @@ export default class Prefix extends View {
             .child(div().flex_1().truncate().child(row.label))
             .child(div().truncate().text_color(row.binding ? t.accent : t.muted).child(row.detail));
     const middle = Math.ceil(rows.length / 2);
-    return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(12).gap(8)
+    return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 16 : 12).gap(this.form ? 12 : 8)
       .bg(t.popover).text_size(12).text_color(t.foreground)
       .on_key_down((event, cx) => this.key(event, cx))
       .child(h_flex().gap(12).justify_between().items_center()
@@ -550,7 +560,10 @@ export default class Prefix extends View {
       .when(Boolean(preview), (el) => el.child(div().truncate().text_color(t.muted)
         .child([preview.name, preview.machine ?? "本机",
           preview.tabs.map((tab) => tab.name || tab.id).join(" · ") || "没有标签"].join("  /  "))))
-      .when(this.searching, (el) => el.child(Input.new(this.input).h(30).border_1().border_color(t.accent)))
+      .when(this.searching, (el) => el.child(this.form
+        ? div().rounded(6).overflow_hidden().bg(t.background).border_1().border_color(t.input)
+          .px(10).child(Input.new(this.input).h(36))
+        : Input.new(this.input).h(30).border_1().border_color(t.accent)))
       .when(Boolean(this.form), (el) => el.child(h_flex().justify_end()
         .child(div().id("create").px(12).py(6).rounded(4).bg(t.solid).text_color(t.solid_foreground)
           .cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
