@@ -171,12 +171,24 @@
      const shown = space?.tabs ?? [];
 +    const ranks = tabShortcutNumbers(shown);
      const active = shown.findIndex(tab => tab.active);
-@@ -255,2 +259,4 @@
-     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
+@@ -247,5 +251,9 @@
+     const restore = sidebar?.hidden ? 28 : 0;
+-    const compact = rowWidth - Math.max(11, lightsPadding) - 12 - captions - restore - 28 < 90;
+-    const left = Math.max(compact ? 4 : 11, lightsPadding);
+-    const right = compact ? 4 : 12;
 +    const columns = props()?.numberColumns === true;
++    // Omarchy has a separate title bar. The outer tabs meet the strip's border.
++    const leading = columns ? 0 : Math.max(11, lightsPadding);
++    const trailing = columns ? 0 : 12;
++    const compact = rowWidth - leading - trailing - captions - restore - 28 < 90;
++    const left = compact && !columns ? Math.max(4, lightsPadding) : leading;
++    const right = compact && !columns ? 4 : trailing;
+     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
+@@ -255,2 +263,3 @@
+     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
 +    const tabHeight = columns ? 30 : 35;
      const panelLabels = tabRoom >= 110 + panelWidths;
-@@ -271,2 +277,12 @@
+@@ -271,2 +280,12 @@
      const foot = side => svg(`mods/sheet-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
 +    // Short tabs take their natural width. Share the remaining space among longer titles.
 +    const share = (tabWidth - 24) / Math.max(1, shown.length);
@@ -189,19 +201,19 @@
 +    }
 +    const slotWidth = Math.max(80, Math.floor(share + spare / Math.max(1, remaining)));
      const item = (c, i) => {
-@@ -274,3 +290,5 @@
+@@ -274,3 +293,5 @@
        const program = lead?.program;
 -      const name = label(c, lead);
 +      const number = ranks.get(c.id);
 +      const text = label(c, lead);
 +      const name = shortcutLabel(number, text);
        const programSheet = c.active && sheetColor;
-@@ -278,8 +296,21 @@
+@@ -278,8 +299,21 @@
        const squeeze = c.active && narrowTab;
 -      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
 -        .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
 -          .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
-+      const tab = h_flex().id(`tab-${c.id}`).h(tabHeight).px(squeeze ? 4 : columns ? 9 : 13).gap(columns || squeeze ? 5 : 7).rounded_t(columns ? 4 : 9).items_center().flex_none().text_size(12.5)
++      const tab = h_flex().id(`tab-${c.id}`).h(tabHeight).px(squeeze ? 4 : columns ? 9 : 13).gap(columns || squeeze ? 5 : 7).when(!columns, el => el.rounded_t(9)).items_center().flex_none().text_size(12.5)
 +        .when(columns, el => el.when(Number.isFinite(slotWidth), item => item.max_w(slotWidth)).role("tab").aria_selected(c.active).tab_stop(true).accessibility_label(name).tooltip(name)
 +          .focus(style => style.border_1().border_color(t.accent))
 +          .on_key_down((event, cx) => {
@@ -222,7 +234,7 @@
 +          }
 +        })
          .on_mouse_up("left", () => {
-@@ -290,5 +321,7 @@
+@@ -290,5 +324,7 @@
          .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
 -        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
 +        .when(columns && number, el => el.child(div().flex_none().min_w(11).text_size(11.5)
@@ -232,47 +244,53 @@
 -        .child(div().min_w(0).max_w(170).truncate().child(name))
 +        .child(div().min_w(0).when(!columns, el => el.max_w(170)).truncate().child(columns && number ? shortcutName(text) : name))
          .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
-@@ -299,4 +332,4 @@
+@@ -299,4 +335,4 @@
            .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
 -      return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
 -        .when(c.active && !compact, el => el.px(9))
 +      return h_flex().id(`tab-slot-${c.id}`).relative().h(tabHeight).items_start().flex_none()
 +        .when(c.active && !compact && !columns, el => el.px(9))
          // A rename or status dot on this or an earlier tab can push the active one out.
-@@ -304,3 +337,4 @@
+@@ -304,3 +340,4 @@
            this.widths.set(c.id, size.width / settings().zoom);
 -          if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
 +          if (i <= active) this.scroll.scroll_to_item(active);
 +          if (columns || i <= active) cx.notify();
            this.measure(cx);
-@@ -308,4 +342,4 @@
+@@ -308,4 +345,4 @@
          .child(tab)
 -        .when(c.active && !compact, el => el.child(foot("left").left(0)))
 -        .when(c.active && !compact, el => el.child(foot("right").right(0)));
 +        .when(c.active && !compact && !columns, el => el.child(foot("left").left(0)))
 +        .when(c.active && !compact && !columns, el => el.child(foot("right").right(0)));
      };
-@@ -323,3 +357,3 @@
+@@ -323,3 +360,3 @@
      // How many tabs are off that side; a click lists them.
 -    const more = (side, hidden) => div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
 +    const more = (side, hidden) => div().h(tabHeight).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
        .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
-@@ -327,3 +361,3 @@
+@@ -327,3 +364,3 @@
          .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
 -        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "sheet-tabs", kind: "popup", width: 220,
 +        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "ade-sheet-tabs", kind: "popup", width: 220,
            height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
-@@ -354,3 +388,3 @@
+@@ -337,3 +374,4 @@
+       const on = panel && !panel.hidden && body?.active === id;
+-      return h_flex().id(`panel-${id}`).h(28).px(9).gap(6).flex_none().items_center().rounded(7)
++      return h_flex().id(`panel-${id}`).h(columns ? tabHeight : 28).px(9).gap(6).flex_none().items_center()
++        .when(!columns, el => el.rounded(7))
+         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
+@@ -354,3 +392,3 @@
        .on_scroll_wheel((e, cx) => { this.wheel(e); this.measure(cx); })
 -      .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
 +      .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(tabHeight).self_end().flex_none().items_center()
          .child(Button.new("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(6)
-@@ -361,3 +395,3 @@
+@@ -361,3 +399,3 @@
        .child(div().relative().flex_initial().min_w(0).h_full()
 -        .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
 +        .child(h_flex().id("tab-scroll").when(columns, el => el.role("tab_list").accessibility_label("标签")).h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
            .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
-@@ -367,6 +401,6 @@
+@@ -367,6 +405,6 @@
        .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
 -      .child(div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center()
 +      .child(div().h(tabHeight).self_end().flex_none().flex().items_center()
