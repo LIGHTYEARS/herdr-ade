@@ -145,25 +145,28 @@
 +        .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? (sidebarGroups ? "本机" : "This computer")))
 +          .when(sidebarGroups, el => el.child(div().flex_none().text_color(t.muted).child(String(groups.get(m)?.length ?? 0))))
            .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
-@@ -525,4 +537,11 @@
+@@ -525,4 +537,14 @@
 
 -  row({ w, i, g, tree }, t, fill, fromIndex, sp) {
 +  shortcutBadge(w, t, shortcut) {
 +    return h_flex().w(21).h(21).flex_none().items_center().justify_center()
-+      .text_size(12).font_semibold().text_color(w.active ? t.accent : t.muted)
-+      .child(String(shortcut));
++      .child(h_flex().min_w(18).h(18).px(2).flex_none().items_center().justify_center()
++        .border_1().border_color(w.active ? t.accent : t.border)
++        .bg(w.active ? t.surface : t.canvas)
++        .text_size(11).font_medium().text_color(w.active ? t.accent : t.muted)
++        .child(String(shortcut)));
 +  }
 +
 +  row({ w, i, g, tree }, t, fill, fromIndex, sp, shortcut) {
      const on = w.active;
 +    const badges = props()?.shortcutBadges;
      const emoji = EMOJI.exec(w.name)?.[0];
-@@ -536,3 +555,3 @@
+@@ -536,3 +558,3 @@
        .justify_center()
 -      .rounded(7)
 +      .rounded(badges ? 4 : 7)
        .when(on, (el) => el.bg(t.selected))
-@@ -545,3 +564,9 @@
+@@ -545,3 +567,9 @@
        ))
 -      .on_mouse_down("left", () => {
 +      .on_mouse_down("left", (e, cx) => {
@@ -174,7 +177,7 @@
 +          return;
 +        }
          this.pressed = w.id;
-@@ -574,7 +599,8 @@
+@@ -574,7 +602,8 @@
            .items_center()
 -          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
 -          .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
@@ -187,13 +190,13 @@
 -          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
 +          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(badges ? shortcutName(w.name) : shortcutLabel(shortcut, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))
            .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
-@@ -583,3 +609,4 @@
+@@ -583,3 +612,4 @@
 
 -  compact({ w }, t, fill) {
 +  compact({ w }, t, fill, shortcut) {
 +    const badges = props()?.shortcutBadges;
      const emoji = EMOJI.exec(w.name)?.[0];
-@@ -597,5 +624,5 @@
+@@ -597,5 +627,5 @@
        .on_mouse_down("right", () => this.menu(w))
 -      .tooltip(w.name)
 +      .tooltip(shortcutLabel(shortcut, w.name))
