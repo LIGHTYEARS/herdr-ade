@@ -1,12 +1,13 @@
+import { shortcutLabel } from "./shortcut-label.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { agents, checking, closeOverlay, exec, focused, hc, home, layout, nextCommand, notify, openOverlay,
-  panes, props, run, spaces, terminals, theme } from "herdr";
+import { agents, checking, closeOverlay, focused, hc, nextCommand, notify, openOverlay,
+  panes, props, run, spaces, theme } from "herdr";
+import { TUI_TAB, runAppCommand, showConfigurationStatus } from "./app-commands.js";
 import { bindings, directions, statuses, stroke } from "./keymap.js";
 import { CopyMode, editHistory } from "./scrollback.js";
 
-const TUI_TAB = "Herdr TUI";
 const focusCommands = new Set(["pane.go", "pane.focus", "cyclePane", "tab.next", "tab.prev",
   "tab.select", "space.select", "agent.focus", "attention"]);
 let parkedCopy;
@@ -25,15 +26,7 @@ const headers = {
 };
 
 const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "w", "g", "i", "alt-o", "[", "r", "z", "q"];
-const filterKeys = { b: "blocked", w: "working", i: "idle", d: "done", a: null };
-
-function treeNode(node, id) {
-  if (node.id === id) return node;
-  for (const child of node.children ?? []) {
-    const found = treeNode(child, id);
-    if (found) return found;
-  }
-}
+const filterKeys = { backspace: null, b: "blocked", w: "working", i: "idle", d: "done", a: null };
 
 function fail(error) {
   notify({ title: "Herdr ADE", body: String(error), level: "error" });
@@ -133,37 +126,36 @@ export default class Prefix extends View {
     });
   }
 
-  beginName(command, cx) {
+  beginName(command) {
     const space = spaces().find((space) => space.id === this.origin?.space);
-    this.mode = command === "tab.new" ? "newTab" : "newSpace";
-    this.defaultName = this.mode === "newTab" ? String((space?.tabs.length ?? 0) + 1)
-      : this.origin?.cwd?.split("/").filter(Boolean).at(-1) ?? space?.name ?? "workspace";
-    this.form = {
-      command,
-      args: this.mode === "newTab" ? { space: space?.id } : {
-        ...(space ? { machine: space.machine ?? "" } : {}),
-        ...(this.origin?.cwd ? { folder: this.origin.cwd } : {}),
-      },
-    };
-    this.openName(cx, true);
+    if (command === "tab.new") {
+      this.openName({ mode: "newTab", form: { command, args: { space: space?.id } },
+        value: String((space?.tabs.length ?? 0) + 1), selectAll: true });
+      return;
+    }
+    const cwd = this.origin?.cwd;
+    const args = { ...(space ? { machine: space.machine ?? "" } : {}), ...(cwd ? { folder: cwd } : {}) };
+    this.openName({ mode: "newSpace", form: { command, args }, selectAll: true,
+      value: cwd?.split("/").filter(Boolean).at(-1) ?? space?.name ?? "workspace" });
   }
 
-  beginRename(command, cx) {
+  beginRename(command) {
     const original = this.origin;
-    const space = spaces().find((entry) => entry.id === original?.space);
-    const tab = space?.tabs.find((entry) => entry.id === original?.tab);
-    const pane = panes().find((entry) => entry.pane === original?.pane);
-    const target = { "space.rename": space, "tab.rename": tab, "pane.rename": pane }[command];
+    const isPane = command === "pane.rename";
+    let target;
+    if (isPane) {
+      target = panes().find((entry) => entry.pane === original?.pane);
+    } else {
+      const space = spaces().find((entry) => entry.id === original?.space);
+      target = command === "tab.rename" ? space?.tabs.find((entry) => entry.id === original?.tab) : space;
+    }
     if (!target) return this.dismiss();
-    this.mode = "rename";
-    this.defaultName = target.name ?? "";
-    this.form = { command, rename: true, allowEmpty: command === "pane.rename",
-      args: command === "pane.rename" ? { pane: target.pane } : { id: target.id } };
-    this.openName(cx, false);
+    const args = isPane ? { pane: target.pane } : { id: target.id };
+    this.openName({ mode: "rename", form: { command, rename: true, allowEmpty: isPane, args },
+      value: target.name ?? "", selectAll: false });
   }
 
-  openName(_cx, selectAll) {
-    const naming = { mode: this.mode, form: this.form, value: this.defaultName, selectAll };
+  openName(naming) {
     this.dismiss();
     openOverlay({ mod: "ade-prefix", kind: "popup", at: "top", offset: 108,
       width: 420, height: 0.6, props: { naming } });
@@ -182,7 +174,7 @@ export default class Prefix extends View {
     }
     if (this.mode === "goto") {
       const row = this.rows()[this.index];
-      if (row) this.pick(row, cx);
+      if (row) this.action(row, cx);
       return;
     }
     if (this.copyMode) this.copyMode.search(this.input.value(), this.searchDirection);
@@ -249,20 +241,12 @@ export default class Prefix extends View {
     const { command, args = {} } = binding;
     if (command === "mode") return this.enterMode(args.name, cx);
     if (command === "literalPrefix") return this.forwardPrefix(cx);
-    if (command === "newName") return this.beginName(args.command, cx);
-    if (command === "rename") return this.beginRename(args.command, cx);
+    if (command === "newName") return this.beginName(args.command);
+    if (command === "rename") return this.beginRename(args.command);
     if (command === "reload") {
       cx.spawn(async () => {
         try {
-          const result = await exec(home() + "/.local/bin/herdr-app", ["status"], { timeout: 3_000 });
-          if (result.code !== 0) throw Error(result.stderr.trim() || "无法读取 App 配置状态");
-          const status = JSON.parse(result.stdout);
-          if (status.errors.length) {
-            notify({ title: "配置有错误", body: status.errors.map((entry) =>
-              typeof entry === "string" ? entry : JSON.stringify(entry)).join("\n"), level: "error" });
-          } else {
-            notify({ title: "配置已生效", body: "当前布局为 " + status.layout + "。Herdr App 会自动加载保存后的配置。" });
-          }
+          await showConfigurationStatus();
         } catch (error) {
           fail(error);
         } finally {
@@ -276,17 +260,10 @@ export default class Prefix extends View {
       if (!terminal) return this.dismiss();
       cx.spawn(async (cx) => {
         try {
-          const address = await editHistory(terminal);
-          // The spawn receipt can arrive before the App sees the core's new terminal.
-          for (let attempt = 0; attempt < 30; attempt++) {
-            if (terminals().some((entry) => entry.address === address && entry.state === "live")) {
-              this.dismiss();
-              run("terminal.peek", { terminal: address });
-              return;
-            }
-            await new Promise((resolve) => cx.timer.after(50, resolve));
-          }
-          fail("编辑器已启动，但 App 未及时收到终端 " + address);
+          const address = await editHistory(terminal, cx);
+          this.dismiss();
+          run("terminal.peek", { terminal: address });
+          return;
         } catch (error) {
           fail(error);
         }
@@ -299,54 +276,7 @@ export default class Prefix extends View {
     }
     this.dismiss();
     try {
-      const closeTarget = {
-        "space.close": ["id", this.origin?.space],
-        "tab.close": ["id", this.origin?.tab],
-        "pane.close": ["pane", this.origin?.pane],
-      }[command];
-      if (closeTarget) {
-        const [argument, target] = closeTarget;
-        if (target) run(command, { [argument]: target });
-        return;
-      }
-      if (command === "cyclePane") {
-        const list = panes().filter((pane) => pane.tab === this.origin?.tab);
-        const index = list.findIndex((pane) => pane.pane === this.origin?.pane);
-        if (index >= 0) run("pane.focus", { pane: list[(index + args.by + list.length) % list.length].pane });
-      } else if (command === "attention") {
-        const agent = agents().filter((agent) => ["blocked", "done"].includes(agent.status))
-          .sort((a, b) => b.seq - a.seq)[0];
-        if (agent) run("agent.focus", { terminal: agent.address });
-        else notify({ title: "没有待处理提醒" });
-      } else if (command === "worktree") {
-        if (!this.origin?.space) return fail("先打开一个 Git 工作区");
-        openOverlay({ mod: "worktree", kind: "dialog", width: 590, height: 420,
-          props: { space: this.origin.space, action: args.action } });
-      } else if (command === "projectPanel") {
-        const root = layout();
-        const panel = treeNode(root, "panel");
-        const stack = treeNode(root, "panel-body");
-        if (!panel || !stack?.children?.some((node) => node.id === args.child)) {
-          return fail("此面板需要 Herdr ADE 布局");
-        }
-        if (!panel.hidden && stack.active === args.child) run("layout.hide", { id: "panel" });
-        else {
-          run("layout.select", { stack: "panel-body", child: args.child });
-          run("layout.show", { id: "panel" });
-        }
-      } else if (command === "tui") {
-        const machine = args.machine ?? null;
-        const available = spaces().filter((space) => (space.machine ?? null) === machine);
-        const space = available.find((space) => space.id === this.origin?.space) ?? available[0];
-        const argv = machine ? ["/bin/sh", "-c",
-          'if command -v herdr >/dev/null 2>&1; then exec herdr; fi; exec "$HOME/.local/bin/herdr"']
-          : [home() + "/.local/bin/herdr"];
-        const name = TUI_TAB + " / " + (args.label || "本机");
-        if (space) run("tab.new", { space: space.id, name, argv });
-        else run("space.new", { machine: machine ?? "", name: TUI_TAB, tab: name, argv });
-      } else {
-        run(command, args);
-      }
+      runAppCommand(command, args, this.origin);
     } catch (error) {
       fail(error);
     }
@@ -382,7 +312,7 @@ export default class Prefix extends View {
       }));
     }
     if (this.mode === "navigate") {
-      return spaces().map((space, index) => ({ id: space.id, label: (index + 1) + "-" + space.name.replace(/^\d+-/, ""),
+      return spaces().map((space, index) => ({ id: space.id, label: shortcutLabel(index + 1, space.name),
         detail: [space.machine ?? "本机", space.branch, statuses[space.status]].filter(Boolean).join(" · "),
         command: "space.select", args: { id: space.id } }));
     }
@@ -405,7 +335,7 @@ export default class Prefix extends View {
     if (this.mode === "help" || this.mode === "prefix") {
       const keys = this.mode === "help" ? Object.keys(bindings) : common;
       return keys.filter((key) => matches(key + " " + bindings[key].label)).map((key) => ({
-        id: key, label: bindings[key].label, detail: key, binding: bindings[key],
+        ...bindings[key], id: key, detail: key,
       }));
     }
     return [];
@@ -428,7 +358,7 @@ export default class Prefix extends View {
       if (this.mode === "help") {
         const steps = { up: -1, down: 1, "ctrl-p": -1, "ctrl-n": 1, pageup: -8, pagedown: 8 };
         if (Object.hasOwn(steps, key)) {
-          this.scrollHelp(steps[key]);
+          this.scrollRows(steps[key], this.rows().length);
           cx.stop_propagation();
           return cx.notify();
         }
@@ -473,12 +403,12 @@ export default class Prefix extends View {
         const count = this.rows().length;
         const steps = { up: -1, k: -1, down: 1, j: 1, pageup: -8, pagedown: 8,
           home: -count, end: count };
-        if (Object.hasOwn(steps, key)) this.scrollHelp(steps[key]);
+        if (Object.hasOwn(steps, key)) this.scrollRows(steps[key], count);
         return cx.notify();
       }
       const rows = this.rows();
       if (key === "enter") {
-        if (rows[this.index]) return this.pick(rows[this.index], cx);
+        if (rows[this.index]) return this.action(rows[this.index], cx);
         return this.dismiss();
       }
       if (this.mode === "navigate") {
@@ -487,16 +417,12 @@ export default class Prefix extends View {
           return cx.notify();
         }
         if (/^[1-9]$/.test(key)) {
-          if (rows[Number(key) - 1]) this.pick(rows[Number(key) - 1], cx);
+          if (rows[Number(key) - 1]) this.action(rows[Number(key) - 1], cx);
           return;
         }
         if (directions[key]) {
           if (rows[this.index]?.id === focused()?.space) run("pane.go", { direction: directions[key] });
           return;
-        }
-        if (["tab", "shift-tab"].includes(key) && rows[this.index]?.id === focused()?.space) {
-          this.origin = focused();
-          return this.action(bindings[key], cx);
         }
         if (bindings[key] && rows[this.index]?.id === focused()?.space) {
           this.origin = focused();
@@ -507,9 +433,6 @@ export default class Prefix extends View {
         const step = { home: -rows.length, end: rows.length, "shift-g": rows.length,
           "ctrl-d": 8, "ctrl-u": -8 }[key];
         this.move(rows, step);
-      } else if (this.mode === "goto" && key === "backspace") {
-        this.filter = null;
-        this.index = this.rowScroll = 0;
       } else if (this.mode === "goto" && Object.hasOwn(filterKeys, key)) {
         this.filter = filterKeys[key];
         this.index = this.rowScroll = 0;
@@ -529,13 +452,8 @@ export default class Prefix extends View {
     }
   }
 
-  scrollHelp(delta) {
-    this.rowScroll = Math.max(0, Math.min(this.rows().length - 5, this.rowScroll + delta));
-  }
-
-  pick(row, cx) {
-    if (row.binding) return this.action(row.binding, cx);
-    this.action(row, cx);
+  scrollRows(delta, count) {
+    this.rowScroll = Math.max(0, Math.min(count - 5, this.rowScroll + delta));
   }
 
   render(cx) {
@@ -543,13 +461,14 @@ export default class Prefix extends View {
     const [title, hint] = headers[this.mode];
     const rows = this.rows();
     const preview = this.mode === "navigate" ? spaces().find((space) => space.id === rows[this.index]?.id) : null;
+    const showingBindings = this.mode === "prefix" || this.mode === "help";
     const renderRow = (row) =>
           h_flex().id(row.id).min_h(25).flex_none().px(7).gap(8).items_center().rounded(4)
-            .when(row === rows[this.index] && !["prefix", "help"].includes(this.mode), (r) => r.bg(t.selected))
+            .when(row === rows[this.index] && !showingBindings, (r) => r.bg(t.selected))
             .when(this.mode !== "help", (r) => r.hover((r) => r.bg(t.hover))
-              .cursor_pointer().on_click((_event, cx) => this.pick(row, cx)))
+              .cursor_pointer().on_click((_event, cx) => this.action(row, cx)))
             .child(div().flex_1().truncate().child(row.label))
-            .child(div().truncate().text_color(row.binding ? t.accent : t.muted).child(row.detail));
+            .child(div().truncate().text_color(showingBindings ? t.accent : t.muted).child(row.detail));
     const middle = Math.ceil(rows.length / 2);
     return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 16 : 12).gap(this.form ? 12 : 8)
       .bg(t.popover).text_size(12).text_color(t.foreground)
@@ -573,8 +492,7 @@ export default class Prefix extends View {
         .child(v_flex().flex_1().min_w(0).children(rows.slice(middle).map(renderRow)))))
       .when(this.mode !== "prefix" && rows.length > 0, (el) => el.child(v_flex().id("ade-key-rows").min_h(0).flex_1().overflow_y_scrollbar()
         .on_scroll_wheel((event, cx) => {
-          const cap = Math.max(0, rows.length - 5);
-          this.rowScroll = Math.max(0, Math.min(cap, this.rowScroll + Math.sign(-event.delta.y)));
+          this.scrollRows(Math.sign(-event.delta.y), rows.length);
           cx.notify();
         })
         .children(rows.slice(this.rowScroll).map(renderRow))));

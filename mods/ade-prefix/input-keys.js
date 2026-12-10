@@ -1,5 +1,5 @@
 // InputState selections and JavaScript strings both use UTF-16 offsets.
-export const editingKeys = [
+const editingKeys = [
   "ctrl-b", "ctrl-f", "ctrl-a", "ctrl-e", "alt-b", "alt-f",
   "ctrl-h", "ctrl-d", "ctrl-u", "ctrl-k", "ctrl-w", "ctrl-backspace",
   "alt-backspace", "alt-d", "ctrl-y",

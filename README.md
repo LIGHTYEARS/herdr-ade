@@ -64,7 +64,9 @@ python3 verify.py
 python3 verify_native.py
 ```
 
-安装器用 `herdr-app check` 验证 mod，并把原有文件备份到 `~/.config/herdr-app/ade-backups/`。编号版侧栏和标签栏从本机 Herdr 自带的 mod 生成。后续安装保留 ADE 布局中已调整的面板设置。卸载快捷键时可将首次安装的 `keys.json` 恢复到 App 目录。若此后增加过其他快捷键，编辑当前键表并去掉 `global`、`terminal` 的 `ctrl-b` 以及 `mod:ade-prefix` 段，就能保留后加的快捷键。
+安装器在临时目录中生成布局和 mod，并用 `herdr-app check` 验证。编号版侧栏和标签栏使用本机 Herdr 自带的 mod 和仓库中的 [编号补丁](installer/numbered-navigation.patch)。安装器只替换有变化的文件，覆盖前按原相对路径备份到 `~/.config/herdr-app/ade-backups/<时间>/`。后续安装保留个人布局中的面板设置。
+
+卸载快捷键时可将首次安装的 `keys.json` 恢复到 App 目录。若此后增加过其他快捷键，编辑当前键表并去掉 `global`、`terminal` 的 `ctrl-b` 以及 `mod:ade-prefix` 段，就能保留后加的快捷键。
 
 `verify.py` 驱动运行中的 App，在独立测试工作区验证拓扑、终端列宽、编辑器、Agent 跳转及前缀的字节转发，完成后恢复原来的工作区和焦点。它走与按键相同的 mod 命令处理器，物理按键事件需要 macOS 窗口输入工具验证。`verify_native.py` 用独立配置和状态启动临时的 TUI 服务，验证 App 转发的前缀能在 TUI 中新建标签。
 

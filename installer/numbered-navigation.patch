@@ -1,0 +1,46 @@
+--- a/ade-sheet-side/spaces.js
++++ b/ade-sheet-side/spaces.js
+@@ -1 +1,2 @@
++import { shortcutLabel } from "./shortcut-label.js";
+ // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
+@@ -578,3 +579,3 @@
+             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
+-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
++          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(shortcutLabel(w.index, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))
+           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+@@ -597,3 +598,3 @@
+       .on_mouse_down("right", () => this.menu(w))
+-      .tooltip(w.name)
++      .tooltip(shortcutLabel(w.index, w.name))
+       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
+--- a/ade-sheet-tabs/main.js
++++ b/ade-sheet-tabs/main.js
+@@ -1 +1,2 @@
++import { shortcutLabel, tabShortcutNumbers } from "./shortcut-label.js";
+ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
+@@ -190,3 +191,5 @@
+     const allPanes = panes();
+-    const tabs = (spaces().find(s => s.active)?.tabs ?? []).filter(tab => this.menu.ids.includes(tab.id));
++    const allTabs = spaces().find(s => s.active)?.tabs ?? [];
++    const ranks = tabShortcutNumbers(allTabs);
++    const tabs = allTabs.filter(tab => this.menu.ids.includes(tab.id));
+     const pick = tab => { close(); run("tab.select", { id: tab.id }); };
+@@ -212,3 +215,3 @@
+           .child(div().size(14).flex_none().when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
+-          .child(div().flex_1().min_w(0).truncate().child(label(tab, lead)))
++          .child(div().flex_1().min_w(0).truncate().child(shortcutLabel(ranks.get(tab.id), label(tab, lead))))
+           .when(tab.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+@@ -223,2 +226,3 @@
+     const shown = space?.tabs ?? [];
++    const ranks = tabShortcutNumbers(shown);
+     const active = shown.findIndex(tab => tab.active);
+@@ -274,3 +278,3 @@
+       const program = lead?.program;
+-      const name = label(c, lead);
++      const name = shortcutLabel(ranks.get(c.id), label(c, lead));
+       const programSheet = c.active && sheetColor;
+@@ -327,3 +331,3 @@
+         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
+-        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "sheet-tabs", kind: "popup", width: 220,
++        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "ade-sheet-tabs", kind: "popup", width: 220,
+           height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))

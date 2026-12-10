@@ -264,7 +264,7 @@ export class CopyMode {
   }
 }
 
-export async function editHistory(terminal) {
+export async function editHistory(terminal, cx) {
   // The editor runs locally. Only the address travels as an argument.
   const script = [
     'scratch=$(mktemp "${TMPDIR:-/tmp}/herdr-ade-history.XXXXXXXX") || exit 1',
@@ -280,5 +280,12 @@ export async function editHistory(terminal) {
   if (editor.code !== 0) throw Error(editor.stderr.trim() || "无法启动编辑器");
   const started = JSON.parse(editor.stdout);
   if (typeof started.address !== "string") throw Error("herdr-core 未返回编辑器终端地址");
-  return started.address;
+  // The core can acknowledge the new terminal before the App can open it.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if (terminals().some((entry) => entry.address === started.address && entry.state === "live")) {
+      return started.address;
+    }
+    await new Promise((resolve) => cx.timer.after(50, resolve));
+  }
+  throw Error("编辑器已启动，但 App 未及时收到终端 " + started.address);
 }

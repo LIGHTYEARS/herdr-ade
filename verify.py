@@ -6,29 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-
-def app(*args, **values):
-    command = ["herdr-app", *args]
-    if values:
-        command.append(json.dumps(values))
-    return json.loads(subprocess.check_output(command, text=True))
-
-
-def snapshot():
-    return app("status")
-
-
-def wait_for(check, label, seconds=6):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if check():
-            return
-        time.sleep(0.05)
-    raise AssertionError(label)
-
-
-def do(command, **args):
-    return app("do", command, **args)
+from app_fixture import app, do, snapshot, temporary_workspace, wait_for
 
 
 def key(value):
@@ -57,12 +35,12 @@ def draw(folder):
 
 
 def verify(folder):
-    before = snapshot()
-    if any(o != "toast" for o in before["overlays"]):
-        raise SystemExit("Close the current Herdr overlay before running this test.")
-    if before["layout"] not in {"herdr-ade", "herdr-ade-omarchy"}:
-        raise SystemExit("Switch to an ADE layout before running this test.")
-    fixture = do("space.new", name="ADE test", folder=folder, machine="")
+    with temporary_workspace(folder, "ADE test", require_ade_layout=True) as fixture:
+        verify_shortcuts(folder, fixture)
+    print("ADE App integration passed")
+
+
+def verify_shortcuts(folder, fixture):
     space = fixture["space"]
 
     def model():
@@ -226,17 +204,6 @@ def verify(folder):
         print(model())
         draw(folder)
         raise
-    finally:
-        if snapshot()["overlays"]:
-            do("overlay.close")
-        do("space.close", id=space, confirmed=True)
-        if before["space"]:
-            do("space.select", id=before["space"])
-        if before["tab"]:
-            do("tab.select", id=before["tab"])
-        if before["focused_pane"]:
-            do("pane.focus", pane=before["focused_pane"])
-    print("ADE App integration passed")
 
 
 if __name__ == "__main__":
