@@ -83,7 +83,7 @@ def _omarchy_layout(base):
     main["content"]["pane"].update(
         gap=8, radius=0, lone=True, focus_lone=True,
         border={"width": 1, "color": "border"},
-        focus={"width": 2, "color": "accent"},
+        focus={"width": 1, "color": "accent"},
     )
     return tree
 
@@ -149,6 +149,11 @@ def stage_layouts(app, stage, assets):
     themed = app / "layouts" / (OMARCHY + ".json")
     omarchy = load(themed) if themed.exists() else _omarchy_layout(ade)
     _desktop_chrome(omarchy)
+    # Herdr replaces the pane border on focus. Migrate the old 1/2 px pair.
+    pane = (_node(omarchy, "main") or {}).get("content", {}).get("pane", {})
+    if (pane.get("border") == {"width": 1, "color": "border"}
+            and pane.get("focus") == {"width": 2, "color": "accent"}):
+        pane["focus"]["width"] = 1
     # Compact the shipped spacing on both new and existing layouts. Keep custom values.
     desktop = _node(omarchy, "omarchy-desktop")
     for prop in ("padding", "gap"):
