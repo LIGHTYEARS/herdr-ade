@@ -382,7 +382,7 @@ export default class Prefix extends View {
       }));
     }
     if (this.mode === "navigate") {
-      return spaces().map((space) => ({ id: space.id, label: space.name,
+      return spaces().map((space, index) => ({ id: space.id, label: (index + 1) + "-" + space.name.replace(/^\d+-/, ""),
         detail: [space.machine ?? "本机", space.branch, statuses[space.status]].filter(Boolean).join(" · "),
         command: "space.select", args: { id: space.id } }));
     }

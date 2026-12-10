@@ -39,6 +39,85 @@ def node(tree, identifier):
             return found
 
 
+def numbered_chrome(tree):
+    for identifier, stock in (("spaces", "sheet-side"), ("tabs", "sheet-tabs")):
+        block = node(tree, identifier)
+        content = block.get("content", {}) if block else {}
+        if content.get("mod") == stock:
+            content["mod"] = "ade-" + stock
+    return tree
+
+
+def install_mod(source, backup):
+    destination = APP / "mods" / source.name
+    if destination.exists():
+        shutil.copytree(destination, backup / source.name)
+    destination.mkdir(exist_ok=True)
+    for file in source.iterdir():
+        if file.suffix not in {".js", ".json"}:
+            continue
+        with tempfile.NamedTemporaryFile(dir=destination, delete=False) as f:
+            f.write(file.read_bytes())
+        os.replace(f.name, destination / file.name)
+
+
+def install_numbered_chrome(backup):
+    replacements = {
+        "sheet-side": {
+            "spaces.js": [
+                ("const RAIL_CELL = 32;", """const RAIL_CELL = 32;
+function numberedLabel(space, name = space.name) {
+  return space.index + "-" + name.replace(/^\\d+-/, "");
+}"""),
+                (".child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))",
+                 ".child(numberedLabel(w, emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name)))"),
+                (".tooltip(w.name)", ".tooltip(numberedLabel(w))"),
+            ],
+        },
+        "sheet-tabs": {
+            "main.js": [
+                ("const TAB_HEIGHT = 35;", """const TAB_HEIGHT = 35;
+function numberedLabel(tab, lead, ranks) {
+  const text = label(tab, lead);
+  const index = ranks.get(tab.id);
+  return index ? index + "-" + text.replace(/^\\d+-/, "") : text;
+}
+function tabRanks(tabs) {
+  return new Map(tabs.filter(tab => !tab.settled).map((tab, index) => [tab.id, index + 1]));
+}"""),
+                ("const tabs = (spaces().find(s => s.active)?.tabs ?? []).filter(tab => this.menu.ids.includes(tab.id));",
+                 "const allTabs = spaces().find(s => s.active)?.tabs ?? [];\n    const ranks = tabRanks(allTabs);\n    const tabs = allTabs.filter(tab => this.menu.ids.includes(tab.id));"),
+                (".child(label(tab, lead))", ".child(numberedLabel(tab, lead, ranks))"),
+                ("const shown = space?.tabs ?? [];", "const shown = space?.tabs ?? [];\n    const ranks = tabRanks(shown);"),
+                ("const name = label(c, lead);", "const name = numberedLabel(c, lead, ranks);"),
+                ('mod: "sheet-tabs", kind: "popup"', 'mod: "ade-sheet-tabs", kind: "popup"'),
+            ],
+        },
+    }
+    # Derive narrow variants from the bundled Herdr mods on this installation.
+    # Herdr owns the originals, including all sidebar and tab interactions.
+    with tempfile.TemporaryDirectory(prefix="ade-chrome-") as folder:
+        staged = Path(folder)
+        for stock, files in replacements.items():
+            source = APP / "mods" / stock
+            target = staged / ("ade-" + stock)
+            target.mkdir()
+            for file in source.iterdir():
+                if file.suffix in {".js", ".json"} and file.name != "jsconfig.json":
+                    shutil.copy2(file, target / file.name)
+            for name, edits in files.items():
+                path = target / name
+                code = path.read_text(encoding="utf-8")
+                for old, new in edits:
+                    if code.count(old) != 1:
+                        raise SystemExit(f"Could not adapt {stock}/{name}: Herdr changed its bundled mod")
+                    code = code.replace(old, new)
+                path.write_text(code, encoding="utf-8")
+            subprocess.run(["herdr-app", "check", str(target)], check=True)
+        for stock in replacements:
+            install_mod(staged / ("ade-" + stock), backup)
+
+
 def layout():
     tree = read_json(APP / "layouts/main.json")
     stack = node(tree, "panel-body")
@@ -124,7 +203,8 @@ def install_omarchy(base, backup):
     preview = APP / OMARCHY_PREVIEW
     shutil.copy2(SOURCE / "assets/omarchy/preview.png", preview)
     tree = read_json(derived) if derived.exists() else omarchy_layout(base)
-    updated = {**tree, "preview": str(OMARCHY_PREVIEW)}
+    updated = numbered_chrome(copy.deepcopy(tree))
+    updated["preview"] = str(OMARCHY_PREVIEW)
     # Older ADE installations pinned both fonts, overriding the Settings pickers.
     for key in ("font", "ui_font"):
         if updated.get(key) == "JetBrains Mono":
@@ -170,19 +250,12 @@ def install():
         shutil.copy2(target, backup / target.name)
         # Keep the personal layout's panel choices and sizing on subsequent installs.
         new_layout = read_json(target)
+    install_numbered_chrome(backup)
     for mod in MODS:
-        destination = APP / "mods" / mod
-        if destination.exists():
-            shutil.copytree(destination, backup / mod)
-        destination.mkdir(exist_ok=True)
-        for file in (SOURCE / "mods" / mod).iterdir():
-            if file.suffix not in {".js", ".json"}:
-                continue
-            with tempfile.NamedTemporaryFile(dir=destination, delete=False) as f:
-                f.write(file.read_bytes())
-            os.replace(f.name, destination / file.name)
-    if not target.exists():
-        write_json(target, new_layout)
+        install_mod(SOURCE / "mods" / mod, backup)
+    numbered = numbered_chrome(copy.deepcopy(new_layout))
+    if not target.exists() or numbered != new_layout:
+        write_json(target, numbered)
     install_omarchy(new_layout, backup)
     write_json(keys_path, keys)
     print(backup)

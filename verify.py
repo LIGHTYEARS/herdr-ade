@@ -99,6 +99,17 @@ def verify(folder):
             key(edit)
         do("ade-prefix.submit")
         wait_for(lambda: model()["tabs"][1]["name"] == "2", "TUI rename edits existing name")
+        second_tab = model()["tabs"][1]["id"]
+        do("tab.move", id=second_tab, index=1)
+        shortcut("2")
+        wait_for(lambda: snapshot()["tab"] == fixture["tab"], "tab numbers follow reordering")
+        do("tab.move", id=second_tab, index=2)
+        do("tab.settle", id=fixture["tab"])
+        shortcut("1")
+        wait_for(lambda: snapshot()["tab"] == second_tab, "tab numbers skip settled tabs")
+        do("tab.select", id=fixture["tab"])
+        shortcut("2")
+        wait_for(lambda: snapshot()["tab"] == second_tab, "unsettled tabs recover their number")
         draw(folder)
         first = snapshot()["focused_pane"]
         shortcut("v")
@@ -129,6 +140,14 @@ def verify(folder):
         key("escape")
         wait_for(lambda: "ade-prefix" not in snapshot()["overlays"], "cancel workspace preview")
         assert snapshot()["space"] == space
+        for index, other in enumerate(app("ls")["spaces"][:9], start=1):
+            if other["id"] == space:
+                continue
+            shortcut("w")
+            key(str(index))
+            wait_for(lambda: snapshot()["space"] == other["id"], "workspace number selects its row")
+            do("space.select", id=space)
+            break
         draw(folder)
         shortcut("shift-h")
         wait_for(lambda: model()["tabs"][1]["terminals"][0]["pane"] == second, "swap panes")

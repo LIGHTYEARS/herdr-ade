@@ -41,6 +41,12 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 - App 和 TUI 各有服务。ADE 的收件箱展示已连接 herdr-core 上通过 OSC 7501 报告状态的 Agent。TUI 原有工作区、窗格和 Agent 在 TUI 标签内操作。
 - `Cmd+Shift+L` 可以切换回原有 App 布局。前缀在各 App 布局中可用，Files、Changes 和收件箱的固定侧栏在两套 ADE 布局中可用。
 
+## 工作区和标签编号
+
+工作区侧栏、工作区导航菜单和标签栏按实际跳转顺序显示 `1-`、`2-` 等前缀。
+这些编号只用于显示，切换、拖动排序或收起标签时会重新计算。前九项可用数字键直达，
+收起的标签不占编号。已有的数字前缀会在显示时替换成当前编号。
+
 ## Omarchy 风格
 
 `herdr-ade-omarchy` 是同一套 ADE 操作的另一种外观。它使用 Tokyo Night 配色、方角描边、分块侧栏、顶部状态栏，以及 Omarchy 的壁纸素材。
@@ -58,7 +64,7 @@ python3 verify.py
 python3 verify_native.py
 ```
 
-安装器先调用 `herdr-app check` 检查两个 mod，再备份会改到的文件。备份位于 `~/.config/herdr-app/ade-backups/`。后续安装保留 ADE 布局中已调整的面板设置。卸载快捷键时可将首次安装的 `keys.json` 恢复到 App 目录。若此后增加过其他快捷键，编辑当前键表并去掉 `global`、`terminal` 的 `ctrl-b` 以及 `mod:ade-prefix` 段，就能保留后加的快捷键。
+安装器用 `herdr-app check` 验证 mod，并把原有文件备份到 `~/.config/herdr-app/ade-backups/`。编号版侧栏和标签栏从本机 Herdr 自带的 mod 生成。后续安装保留 ADE 布局中已调整的面板设置。卸载快捷键时可将首次安装的 `keys.json` 恢复到 App 目录。若此后增加过其他快捷键，编辑当前键表并去掉 `global`、`terminal` 的 `ctrl-b` 以及 `mod:ade-prefix` 段，就能保留后加的快捷键。
 
 `verify.py` 驱动运行中的 App，在独立测试工作区验证拓扑、终端列宽、编辑器、Agent 跳转及前缀的字节转发，完成后恢复原来的工作区和焦点。它走与按键相同的 mod 命令处理器，物理按键事件需要 macOS 窗口输入工具验证。`verify_native.py` 用独立配置和状态启动临时的 TUI 服务，验证 App 转发的前缀能在 TUI 中新建标签。
 
