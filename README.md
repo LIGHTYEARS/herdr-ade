@@ -20,7 +20,6 @@
 | 显示或隐藏左栏、打开文件侧栏 | `b`、`i` |
 | Git 变更、Agent 收件箱 | `Option+i`、`Option+o` |
 | 跳转到最近一条待处理或完成的 Agent 状态 | `o` |
-| 当前工作区的原生 Neovim 标签 | `Shift+E`，再次使用会回到同一个编辑器 |
 | 原生 TUI 标签 | `Option+t`，可选本机或已登记的远端机器 |
 | 最小化窗口并保留运行中的终端 | `q` |
 | 把前缀交给终端程序，例如 tmux | 再按一次 `Ctrl+B` |
@@ -34,36 +33,6 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 复制模式支持方向键、`w/b/e` 和大写词移动、`{/}`、`g/G`、`0/^/$`、整页和半页、`v/V` 选区、`/` 或 `?` 搜索、`n/N` 重复、`y` 或回车复制。搜索输入中按回车提交查询。退出后恢复进入时的滚动位置。编辑滚动记录读取最多 10,000 行历史，在本机的 `VISUAL` 或 `EDITOR` 中打开，默认用 vi。编辑器用临时终端运行。
 
 原生 TUI 标签接收 `Ctrl+B`，随后由 TUI 原有键表执行动作，包含本机的 `prefix+i` 插件。保留自动生成的 `Herdr TUI / …` 标签名可维持前缀转发。远端列表读取 herdr-core 已登记的常驻 SSH 机器。App 通过已有的 herdr-core 连接，在所选机器上启动该机器自己的 TUI；连接和会话是否可用由 TUI 自己报告。
-
-### Neovim 编辑器
-
-在项目终端按 `Ctrl+B`，松开后按 `Shift+E`。第一次会在该终端的工作目录启动 Neovim 并加载这台机器上的个人配置。再次按这组键会回到当前工作区的编辑器。`:w` 保存，`:wq` 保存并退出。升级时，已打开的标签继续运行原版本；下次使用快捷键会进入新版。
-
-正文、语法高亮、分屏、项目树和文件预览都在本机用 GPUI 绘制。工作区里的 headless Neovim 处理按键映射、缓冲区、撤销和写盘。两端通过结构化 RPC 交换文本增量、窗口、选区、诊断和搜索结果。Snacks 在项目所在机器上查找并排序文件。
-
-- 从状态栏或惯用的 Neovim 映射打开文件搜索。搜索框在上方居中，左侧列出结果，右侧预览。单击选择，双击或按 Enter 打开。按 Esc 或点击面板外可返回原来的窗口和光标位置。
-- 全文搜索逐条显示命中的代码和文件行号。预览定位到选中的匹配，回车在正文打开该行。
-- 项目树可拖动调整宽度。单击目录展开，选中文件在对应编辑分屏预览，双击打开。文件树与搜索各自保留输入焦点。
-- 编辑区、文件搜索和项目树筛选使用 GPUI 的原生文本输入。输入法确认候选词后才提交到 Neovim。底部状态栏显示模式、位置和当前行诊断；命令行及补全列表有独立视图。
-
-工作区需要 Neovim 0.11+，文件搜索与项目树需要 snacks.nvim。本机需要 Python 3、msgpack（可使用 pip 自带版本）以及访问远端机器的 SSH 连接。大文件会在光标附近分段加载。插件专用虚拟文字、终端缓冲区和未适配的插件浮窗有显示限制。块选择的矩形高亮需要下节的宿主扩展。
-
-编辑器在工作区机器上通过用户的登录 shell 启动，继承其中配置的开发工具。Neovim 消息显示在状态栏，点击提示可复制完整错误。
-
-`python3 verify_neovim.py` 验证编辑协议。用 `python3 verify_neovim.py --go SSH目标` 验证实际工作流：在远端创建临时 Go 项目，用远端个人配置从项目树打开 `main.go`，等待 gopls 附着并确认它能返回 `main` 符号。
-
-#### macOS 宿主的矩形选区
-
-官方 Herdr App 0.1.21 给 mod 提供单选区接口。按 `Ctrl+V` 后，Neovim 仍会按矩形范围复制或删除；官方 App 只能标出光标所在字符。仓库的 [宿主补丁](installer/editor-selections.patch) 给 GPUI Editor 加上多段选区接口。它根据 Neovim 的屏幕列，按行标出选中的文字，支持 Tab、中文和 emoji。
-
-补丁基于 [Herdr App v0.1.21](https://github.com/herdrdev/herdr-app/tree/v0.1.21)，构建使用与该版本 CI 一致的 Rust 1.95.0 和 Zig 0.16.0。在该 tag 的干净检出中执行：
-
-```sh
-git submodule update --init --depth 1
-git apply /path/to/herdr-ade/installer/editor-selections.patch
-cargo +1.95.0 test --locked -p herdr-shell --lib a_script_editor
-cargo +1.95.0 build --locked -p herdr-app
-```
 
 ## 与 TUI 的行为差异
 

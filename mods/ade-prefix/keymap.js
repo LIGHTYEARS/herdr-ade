@@ -25,7 +25,6 @@ export const bindings = {
   n: bind("下一标签", "tab.next"),
   "shift-x": bind("关闭标签", "tab.close"),
   "shift-p": bind("窗格重命名", "rename", { command: "pane.rename" }),
-  "shift-e": bind("Neovim 原生标签", "neovim"),
   e: bind("在编辑器打开滚动记录", "editHistory"),
   tab: bind("下一窗格", "cyclePane", { by: 1 }),
   "shift-tab": bind("上一窗格", "cyclePane", { by: -1 }),
