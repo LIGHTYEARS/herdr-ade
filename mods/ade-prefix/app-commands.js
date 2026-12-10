@@ -1,4 +1,6 @@
-import { agents, exec, home, layout, notify, openOverlay, panes, run, spaces } from "herdr";
+import { agents, exec, home, layout, machines, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
+
+import { workspacesByMachine } from "./shortcut-label.js";
 
 export const TUI_TAB = "Herdr TUI";
 
@@ -34,7 +36,22 @@ export function runAppCommand(command, args, origin) {
     if (target) run(command, { [argument]: target });
     return;
   }
-  if (command === "cyclePane") {
+  if (command === "switchMachine") {
+    const machine = args.machine;
+    if (!machines().some(slot => slot.name === machine && slot.layout === "ready")) {
+      throw Error("机器布局未就绪，请检查连接后再试");
+    }
+    const all = spaces();
+    const current = all.find(space => space.id === origin?.space);
+    if (current && (current.machine ?? null) === machine) return;
+    const lastSpaceKey = name => JSON.stringify(["ade.last-space", name]);
+    if (current) setShared(lastSpaceKey(current.machine ?? null), current.id);
+    const targets = workspacesByMachine(all).get(machine) ?? [];
+    const previous = shared(lastSpaceKey(machine));
+    const target = targets.find(space => space.id === previous) ?? targets[0];
+    if (target) run("space.select", { id: target.id });
+    else run("space.new", { machine: machine ?? "" });
+  } else if (command === "cyclePane") {
     const list = panes().filter((pane) => pane.tab === origin?.tab);
     const index = list.findIndex((pane) => pane.pane === origin?.pane);
     if (index >= 0) run("pane.focus", { pane: list[(index + args.by + list.length) % list.length].pane });

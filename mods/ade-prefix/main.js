@@ -1,21 +1,22 @@
-import { shortcutLabel } from "./shortcut-label.js";
+import { shortcutLabel, workspacesByMachine } from "./shortcut-label.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { agents, checking, closeOverlay, focused, hc, nextCommand, notify, openOverlay,
+import { agents, checking, closeOverlay, focused, hc, machines, nextCommand, notify, openOverlay,
   panes, props, run, spaces, theme } from "herdr";
 import { TUI_TAB, runAppCommand, showConfigurationStatus } from "./app-commands.js";
 import { bindings, directions, statuses, stroke } from "./keymap.js";
 import { CopyMode, editHistory } from "./scrollback.js";
 
 const focusCommands = new Set(["pane.go", "pane.focus", "cyclePane", "tab.next", "tab.prev",
-  "tab.select", "space.select", "agent.focus", "attention"]);
+  "tab.select", "space.select", "switchMachine", "agent.focus", "attention"]);
 let parkedCopy;
 
 const headers = {
   prefix: ["Ctrl+B", "按下一键 · ? 查看全部 · Esc 退出"],
   help: ["TUI 快捷键", "/ 筛选 · Esc 退出"],
-  navigate: ["工作区", "↑↓ 工作区 · h/j/k/l 窗格 · 1–9 工作区 · Enter 进入"],
+  machines: ["切换机器", "1–9 选择机器 · ↑↓ 浏览 · Enter 进入"],
+  navigate: ["当前机器的工作区", "↑↓ 工作区 · h/j/k/l 窗格 · 1–9 工作区 · Enter 进入"],
   goto: ["跳转", "/ 搜索 · j/k 移动 · b/w/i/d 筛选状态 · Enter 打开"],
   resize: ["调整窗格", "h/j/k/l 或方向键 · Enter / Esc 退出"],
   newTab: ["新标签", "Enter 创建 · Esc 取消"],
@@ -25,7 +26,7 @@ const headers = {
   copy: ["复制模式", "v/V 选区 · / 或 ? 搜索 · y 复制 · q 退出"],
 };
 
-const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "w", "g", "i", "alt-o", "[", "r", "z", "q"];
+const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "m", "w", "g", "i", "alt-o", "[", "r", "z", "q"];
 const filterKeys = { backspace: null, b: "blocked", w: "working", i: "idle", d: "done", a: null };
 
 function fail(error) {
@@ -39,6 +40,7 @@ export default class Prefix extends View {
     this.handle.focus();
     this.mode = "prefix";
     this.origin = focused();
+    this.machine = spaces().find(space => space.id === this.origin?.space)?.machine ?? null;
     this.index = 0;
     this.query = "";
     this.filter = null;
@@ -214,6 +216,11 @@ export default class Prefix extends View {
     this.query = "";
     this.filter = null;
     this.searching = false;
+    if (name === "machines") {
+      // Freeze the digit-to-machine mapping while this picker is open.
+      const names = new Set([...machines().map(m => m.name), ...spaces().map(s => s.machine)]);
+      this.machineNames = [null, ...[...names].filter(Boolean).sort()];
+    }
     if (name === "tui") this.loadTuiTargets(cx);
     if (name === "copy" && !this.copyMode) {
       if (!this.origin?.terminal) {
@@ -230,7 +237,8 @@ export default class Prefix extends View {
       }
     }
     const rows = this.rows();
-    const current = rows.findIndex((row) => row.id === (name === "goto" ? focused()?.pane : focused()?.space));
+    const current = name === "machines" ? this.machineNames.indexOf(this.machine)
+      : rows.findIndex(row => row.id === (name === "goto" ? focused()?.pane : focused()?.space));
     this.index = Math.max(current, 0);
     this.rowScroll = Math.max(0, this.index - 4);
     cx.notify();
@@ -311,8 +319,20 @@ export default class Prefix extends View {
         command: "tui", args: { machine, label },
       }));
     }
+    if (this.mode === "machines") {
+      const groups = workspacesByMachine(spaces());
+      const layouts = new Map(machines().map(m => [m.name, m.layout]));
+      return this.machineNames.map((machine, index) => {
+        const count = groups.get(machine)?.length ?? 0;
+        const ready = layouts.get(machine) === "ready";
+        return { id: JSON.stringify(machine), label: (index + 1) + "-" + (machine ?? "本机"),
+          detail: !ready ? "布局未就绪" : count ? count + " 个工作区" : "进入时新建工作区",
+          command: "switchMachine", args: { machine } };
+      });
+    }
     if (this.mode === "navigate") {
-      return spaces().map((space, index) => ({ id: space.id, label: shortcutLabel(index + 1, space.name),
+      const workspaces = workspacesByMachine(spaces()).get(this.machine) ?? [];
+      return workspaces.map((space, index) => ({ id: space.id, label: shortcutLabel(index + 1, space.name),
         detail: [space.machine ?? "本机", space.branch, statuses[space.status]].filter(Boolean).join(" · "),
         command: "space.select", args: { id: space.id } }));
     }
@@ -397,7 +417,7 @@ export default class Prefix extends View {
         if (directions[key] && this.origin?.pane) run("pane.resize", { pane: this.origin.pane, direction: directions[key], px: 20 });
         return;
       }
-      if (key === "/" && this.mode !== "navigate") return this.beginSearch(cx);
+      if (key === "/" && !["navigate", "machines"].includes(this.mode)) return this.beginSearch(cx);
       if (this.mode === "help") {
         if (key === "?" || key === "enter") return this.exitMode(cx);
         const count = this.rows().length;
@@ -407,6 +427,11 @@ export default class Prefix extends View {
         return cx.notify();
       }
       const rows = this.rows();
+      if (["machines", "navigate"].includes(this.mode) && /^[1-9]$/.test(key)) {
+        const row = rows[Number(key) - 1];
+        if (row) this.action(row, cx);
+        return;
+      }
       if (key === "enter") {
         if (rows[this.index]) return this.action(rows[this.index], cx);
         return this.dismiss();
@@ -415,10 +440,6 @@ export default class Prefix extends View {
         if (key === "up" || key === "down") {
           this.move(rows, key === "up" ? -1 : 1);
           return cx.notify();
-        }
-        if (/^[1-9]$/.test(key)) {
-          if (rows[Number(key) - 1]) this.action(rows[Number(key) - 1], cx);
-          return;
         }
         if (directions[key]) {
           if (rows[this.index]?.id === focused()?.space) run("pane.go", { direction: directions[key] });

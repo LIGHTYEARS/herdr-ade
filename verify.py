@@ -118,7 +118,15 @@ def verify_shortcuts(folder, fixture):
         key("escape")
         wait_for(lambda: "ade-prefix" not in snapshot()["overlays"], "cancel workspace preview")
         assert snapshot()["space"] == space
-        for index, other in enumerate(app("ls")["spaces"][:9], start=1):
+        all_spaces = app("ls")["spaces"]
+        local = [entry for entry in all_spaces if not entry.get("machine")]
+        if len(local) < min(9, len(all_spaces)):
+            shortcut("w")
+            key(str(len(local) + 1))
+            assert snapshot()["space"] == space and "ade-prefix" in snapshot()["overlays"], (
+                "a missing workspace number must not select another machine")
+            key("escape")
+        for index, other in enumerate(local[:9], start=1):
             if other["id"] == space:
                 continue
             shortcut("w")
