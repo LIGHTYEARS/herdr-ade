@@ -18,7 +18,7 @@
 | 创建 Git worktree、打开已有 worktree | `Shift+g`、`Option+g` |
 | 滚动记录、复制模式 | `e`、`[` |
 | 显示或隐藏左栏、打开文件侧栏 | `b`、`i` |
-| Git 变更、Agent 收件箱 | `Option+i`、`Option+o` |
+| Git 变更、Agent 收件箱 | `d`、`Option+o` |
 | 跳转到最近一条待处理或完成的 Agent 状态 | `o` |
 | 原生 TUI 标签 | `Option+t`，可选本机或已登记的远端机器 |
 | 最小化窗口并保留运行中的终端 | `q` |
@@ -37,7 +37,7 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 ## 与 TUI 的行为差异
 
 - App 通过本地热重载更新自己的键表。App 的 `Shift+r` 检查当前布局和已加载的配置状态，并报告错误。
-- App 模式的 `i` 使用 App 的 Files 面板，Git diff 用 `Option+i`。TUI 标签中的 `i` 进入原先的 herdr-sidebar 插件。
+- App 模式的 `i` 使用 App 的 Files 面板，Git diff 用 `d`。TUI 标签中的 `i` 进入原先的 herdr-sidebar 插件。
 - App 用可见终端的选区和滚动 API 实现复制。保留历史范围、屏幕重排、Unicode 词边界和在没有有效可见终端时的行为受 App API 限制。
 - App 和 TUI 各有服务。ADE 的收件箱展示已连接 herdr-core 上通过 OSC 7501 报告状态的 Agent。TUI 原有工作区、窗格和 Agent 在 TUI 标签内操作。
 - `Cmd+Shift+L` 可以切换回原有 App 布局。前缀在各 App 布局中可用，Files、Changes 和收件箱的固定侧栏在两套 ADE 布局中可用。

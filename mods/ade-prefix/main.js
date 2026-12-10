@@ -28,7 +28,7 @@ const headers = {
   copy: ["复制模式", "v/V 选区 · / 或 ? 搜索 · y 复制 · q 退出"],
 };
 
-const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "m", "w", "g", "i", "alt-o", "[", "r", "z", "q"];
+const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "m", "w", "g", "i", "d", "alt-o", "[", "r", "z", "q"];
 const filterKeys = { backspace: null, b: "blocked", w: "working", i: "idle", d: "done", a: null };
 
 function keycap(key) {
