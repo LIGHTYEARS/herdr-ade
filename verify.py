@@ -72,6 +72,12 @@ def verify_shortcuts(folder, fixture):
         do("ade-prefix.submit")
         wait_for(lambda: len(model()["tabs"]) == 2, "new tab")
         assert model()["tabs"][1]["name"] == "22", "TUI prompt cut and yank"
+        shortcut("shift-w")
+        key("ctrl-e")
+        key("ctrl-u")
+        key("escape")
+        wait_for(lambda: "ade-prefix" not in snapshot()["overlays"], "cancel workspace rename")
+        assert model()["name"] == "ADE test", "cancel must discard the draft"
         shortcut("shift-t")
         for edit in ("ctrl-e", "ctrl-h"):
             key(edit)

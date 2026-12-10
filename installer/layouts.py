@@ -94,7 +94,17 @@ def _desktop_chrome(tree):
     tabs = _node(tree, "tabs")
     if tabs["content"].get("mod") in {"sheet-tabs", "ade-sheet-tabs"} and tabs.get("size") == {"px": 46}:
         tabs["size"] = {"px": 37}
+    tabs["content"].setdefault("props", {})["numberColumns"] = True
     sidebar = _node(tree, "sidebar")
+    lists = _node(sidebar, "sidebar-lists")
+    if not _node(lists, "ade-agents-summary"):
+        agents = _node(lists, "agents")
+        lists["children"].insert(lists["children"].index(agents), {
+            "id": "ade-agents-summary", "type": "block", "size": {"px": 32}, "min": 32, "max": 32,
+            "background": "chrome", "content": {"mod": "ade-sheet-side", "props": {"part": "agentSummary"}},
+        })
+        agents["hidden"] = True
+        agents["content"].update(mod="ade-sheet-side", props={"part": "agents", "externalHeading": True})
     spaces = _node(sidebar, "spaces")
     spaces["content"].setdefault("props", {})["shortcutBadges"] = True
     tree["options"].pop("space_marks", None)

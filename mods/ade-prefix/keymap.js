@@ -43,9 +43,11 @@ export const bindings = {
   "ctrl-b": bind("发送 Ctrl+B 到当前终端", "literalPrefix"),
 };
 
+const directionNames = { left: "左", down: "下", up: "上", right: "右" };
 for (const [key, direction] of Object.entries(directions)) {
-  bindings[key] = bind("聚焦 " + direction, "pane.go", { direction });
-  bindings["shift-" + key] = bind("交换窗格 " + direction, "pane.swap", { direction });
+  const name = directionNames[direction];
+  bindings[key] = bind("聚焦" + name + "侧窗格", "pane.go", { direction });
+  bindings["shift-" + key] = bind("向" + name + "交换窗格", "pane.swap", { direction });
 }
 
 for (let index = 1; index <= 9; index++) {

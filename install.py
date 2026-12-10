@@ -63,7 +63,8 @@ def stage_mods(app, stage):
 
     # Herdr resolves relative imports inside each mod's own directory.
     for name in ("ade-sheet-side", "ade-sheet-tabs"):
-        shutil.copyfile(mods / "ade-prefix/shortcut-label.js", mods / name / "shortcut-label.js")
+        for helper in ("shortcut-label.js", "naming.js"):
+            shutil.copyfile(mods / "ade-prefix" / helper, mods / name / helper)
     patch = SOURCE / "installer/numbered-navigation.patch"
     result = subprocess.run(["git", "apply", "--no-index", str(patch)], cwd=mods)
     if result.returncode:

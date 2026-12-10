@@ -1,8 +1,9 @@
 import { shortcutLabel, workspacesByMachine } from "./shortcut-label.js";
+import { openNameDialog, renameTarget } from "./naming.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
-import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { agents, checking, closeOverlay, focused, hc, machines, nextCommand, notify, openOverlay,
+import { h_flex, v_flex, Button, Input, InputState } from "gpui-base";
+import { agents, checking, closeOverlay, focused, hc, machines, nextCommand, notify,
   panes, props, run, spaces, theme } from "herdr";
 import { TUI_TAB, runAppCommand, showConfigurationStatus } from "./app-commands.js";
 import { bindings, directions, statuses, stroke } from "./keymap.js";
@@ -29,6 +30,12 @@ const headers = {
 const common = ["c", "n", "p", "v", "-", "h", "j", "k", "l", "m", "w", "g", "i", "alt-o", "[", "r", "z", "q"];
 const filterKeys = { backspace: null, b: "blocked", w: "working", i: "idle", d: "done", a: null };
 
+function keycap(key) {
+  const symbols = { ctrl: "⌃", alt: "⌥", shift: "⇧", tab: "⇥", left: "←", right: "→", up: "↑", down: "↓" };
+  if (key === "-") return key;
+  return key.split("-").map(part => symbols[part] ?? part).join("");
+}
+
 function fail(error) {
   notify({ title: "Herdr ADE", body: String(error), level: "error" });
 }
@@ -54,6 +61,8 @@ export default class Prefix extends View {
       this.rowScroll = 0;
       cx.notify();
     });
+    this.input.on("focus", (_event, cx) => { this.inputFocused = true; cx.notify(); });
+    this.input.on("blur", (_event, cx) => { this.inputFocused = false; cx.notify(); });
     this.input.on("submit", (_event, cx) => this.submit(cx));
     if (checking()) return;
     if (initial?.naming) {
@@ -66,7 +75,8 @@ export default class Prefix extends View {
       this.beginSearch(cx);
     }
     const tab = spaces().flatMap((space) => space.tabs).find((tab) => tab.id === this.origin?.tab);
-    if (!this.form && tab?.name.startsWith(TUI_TAB + " / ") && this.origin?.terminal) {
+    if (initial?.mode === "machines") this.enterMode("machines", cx);
+    else if (!this.form && tab?.name.startsWith(TUI_TAB + " / ") && this.origin?.terminal) {
       this.tuiKeys = [];
       this.forwardPrefix(cx);
     }
@@ -130,14 +140,15 @@ export default class Prefix extends View {
 
   beginName(command) {
     const space = spaces().find((space) => space.id === this.origin?.space);
+    this.dismiss();
     if (command === "tab.new") {
-      this.openName({ mode: "newTab", form: { command, args: { space: space?.id } },
+      openNameDialog({ mode: "newTab", form: { command, args: { space: space?.id } },
         value: String((space?.tabs.length ?? 0) + 1), selectAll: true });
       return;
     }
     const cwd = this.origin?.cwd;
     const args = { ...(space ? { machine: space.machine ?? "" } : {}), ...(cwd ? { folder: cwd } : {}) };
-    this.openName({ mode: "newSpace", form: { command, args }, selectAll: true,
+    openNameDialog({ mode: "newSpace", form: { command, args }, selectAll: true,
       value: cwd?.split("/").filter(Boolean).at(-1) ?? space?.name ?? "workspace" });
   }
 
@@ -152,15 +163,8 @@ export default class Prefix extends View {
       target = command === "tab.rename" ? space?.tabs.find((entry) => entry.id === original?.tab) : space;
     }
     if (!target) return this.dismiss();
-    const args = isPane ? { pane: target.pane } : { id: target.id };
-    this.openName({ mode: "rename", form: { command, rename: true, allowEmpty: isPane, args },
-      value: target.name ?? "", selectAll: false });
-  }
-
-  openName(naming) {
     this.dismiss();
-    openOverlay({ mod: "ade-prefix", kind: "popup", at: "top", offset: 108,
-      width: 420, height: 0.6, props: { naming } });
+    renameTarget(command, target);
   }
 
   submit(cx) {
@@ -479,7 +483,10 @@ export default class Prefix extends View {
 
   render(cx) {
     const t = theme();
-    const [title, hint] = headers[this.mode];
+    const [heading, hint] = headers[this.mode];
+    const titles = { "space.rename": "重命名工作区", "tab.rename": "重命名标签", "pane.rename": "重命名窗格" };
+    const title = this.mode === "navigate" ? (this.machine ?? "本机") + " 的工作区"
+      : titles[this.form?.command] ?? heading;
     const rows = this.rows();
     const preview = this.mode === "navigate" ? spaces().find((space) => space.id === rows[this.index]?.id) : null;
     const showingBindings = this.mode === "prefix" || this.mode === "help";
@@ -488,24 +495,31 @@ export default class Prefix extends View {
             .when(row === rows[this.index] && !showingBindings, (r) => r.bg(t.selected))
             .when(this.mode !== "help", (r) => r.hover((r) => r.bg(t.hover))
               .cursor_pointer().on_click((_event, cx) => this.action(row, cx)))
+            .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 76 : 47).h(20)
+              .flex_none().items_center().justify_center().rounded(4).border_1().border_color(t.border)
+              .bg(t.surface).text_size(11).text_color(t.accent).child(keycap(row.detail))))
             .child(div().flex_1().truncate().child(row.label))
-            .child(div().truncate().text_color(showingBindings ? t.accent : t.muted).child(row.detail));
+            .when(!showingBindings, el => el.child(div().truncate().text_color(t.muted).child(row.detail)));
     const middle = Math.ceil(rows.length / 2);
     return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 16 : 12).gap(this.form ? 12 : 8)
       .bg(t.popover).text_size(12).text_color(t.foreground)
       .on_key_down((event, cx) => this.key(event, cx))
       .child(h_flex().gap(12).justify_between().items_center()
         .child(div().font_semibold().text_size(14).child(title))
-        .child(div().truncate().text_color(t.muted).child(hint)))
+        .when(!this.form, el => el.child(div().truncate().text_color(t.muted).child(hint))))
       .when(Boolean(preview), (el) => el.child(div().truncate().text_color(t.muted)
         .child([preview.name, preview.machine ?? "本机",
           preview.tabs.map((tab) => tab.name || tab.id).join(" · ") || "没有标签"].join("  /  "))))
       .when(this.searching, (el) => el.child(this.form
-        ? div().rounded(6).overflow_hidden().bg(t.background).border_1().border_color(t.input)
+        ? div().rounded(6).overflow_hidden().bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)
           .px(10).child(Input.new(this.input).h(36))
         : Input.new(this.input).h(30).border_1().border_color(t.accent)))
       .when(Boolean(this.form), (el) => el.child(h_flex().justify_end()
-        .child(div().id("create").px(12).py(6).rounded(4).bg(t.solid).text_color(t.solid_foreground)
+        .child(Button.new("cancel").px(12).py(6).mr(8).rounded(5).bg(t.surface)
+          .focus(s => s.border_1().border_color(t.accent)).accessibility_label("取消")
+          .cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => this.dismiss()).child("取消"))
+        .child(Button.new("create").px(12).py(6).rounded(5).bg(t.accent).text_color(t.background)
+          .focus(s => s.border_1().border_color(t.foreground)).accessibility_label(this.form.rename ? "保存" : "创建")
           .cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
       .when(this.mode === "copy", (el) => el.child(div().text_color(t.accent).child(this.copyMode?.label() ?? "")))
       .when(this.mode === "prefix", (el) => el.child(h_flex().gap(12)

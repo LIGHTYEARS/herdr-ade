@@ -1,6 +1,6 @@
-import { View, div } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
-import { agents, closeOverlay, focused, panes, props, run, spaces, theme } from "herdr";
+import { View, div, svg } from "gpui-kit";
+import { Button, h_flex, v_flex } from "gpui-base";
+import { agents, closeOverlay, focused, openOverlay, panes, props, run, spaces, theme } from "herdr";
 
 const states = [
   ["blocked", "待处理"], ["done", "已完成"], ["working", "运行中"], ["idle", "空闲"], ["unknown", "未知"],
@@ -29,13 +29,30 @@ export default class Dock extends View {
     const current = focused();
     const space = spaces().find((space) => space.id === current?.space);
     const pane = panes().find((pane) => pane.pane === current?.pane);
-    const location = [space?.machine ?? "本机", space?.name, pane?.branch ?? space?.branch]
-      .filter(Boolean).join("  /  ");
+    const machine = space?.machine ?? "本机";
+    const branch = pane?.branch ?? space?.branch;
     const counts = states.slice(0, 3).map(([state, label]) =>
       [state, label, all.filter(agent => agent.status === state).length]);
-    return h_flex().size_full().px(8).gap(toolbar ? 9 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11)
-      .child(button("keys", "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" })))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location))
+    const keys = button("keys", toolbar ? "⌃ B" : "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" }))
+      .tooltip("快捷键 · Ctrl+B").accessibility_label("快捷键");
+    const bar = h_flex().size_full().px(8).gap(toolbar ? 9 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11);
+    if (toolbar) {
+      bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(9).gap(5).items_center().rounded(6).bg(t.surface)
+        .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("切换机器 · Ctrl+B m").accessibility_label("切换机器")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click(() => openOverlay({ mod: "ade-prefix", kind: "popup", at: "pointer", width: 390,
+          props: { mode: "machines" } }))
+        .child(svg("mods/workspace-chrome/" + (space?.machine ? "server" : "monitor") + ".svg").size(14))
+        .child(machine).child(svg("mods/workspace-chrome/chevron-down.svg").size(11)))
+        .child(div().min_w(0).truncate().font_semibold().child(space?.name ?? ""))
+        .when(Boolean(branch), el => el.child(h_flex().gap(4).items_center().min_w(0).text_color(t.muted)
+          .child(svg("mods/workspace-chrome/git-branch.svg").size(13)).child(div().truncate().child(branch))))
+        .child(div().flex_1()).child(keys);
+    } else {
+      const location = [machine, space?.name, branch].filter(Boolean).join("  /  ");
+      bar.child(keys).child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location));
+    }
+    return bar
       .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(state,
         label + " " + count, t[state], () => {
           run("layout.select", { stack: "panel-body", child: "ade-inbox" });
