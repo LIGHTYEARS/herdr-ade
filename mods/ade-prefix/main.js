@@ -1,10 +1,11 @@
+import { desktopTheme } from "./desktop.js";
 import { shortcutName, workspacesByMachine } from "./shortcut-label.js";
 import { openNameDialog, renameTarget } from "./naming.js";
 import { editInput } from "./input-keys.js";
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, Button, Input, InputState } from "gpui-base";
 import { agents, checking, closeOverlay, focused, hc, machines, nextCommand, notify,
-  panes, props, run, spaces, theme } from "herdr";
+  panes, props, run, spaces } from "herdr";
 import { TUI_TAB, runAppCommand, showConfigurationStatus } from "./app-commands.js";
 import { bindings, directions, statuses, stroke } from "./keymap.js";
 import { CopyMode, editHistory } from "./scrollback.js";
@@ -490,7 +491,7 @@ export default class Prefix extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = desktopTheme();
     const [heading, hint] = headers[this.mode];
     const titles = { "space.rename": "重命名工作区", "tab.rename": "重命名标签", "pane.rename": "重命名窗格" };
     const title = this.mode === "navigate" ? (this.machine ?? "本机") + " 的工作区"
@@ -499,12 +500,12 @@ export default class Prefix extends View {
     const preview = this.mode === "navigate" ? spaces().find((space) => space.id === rows[this.index]?.id) : null;
     const showingBindings = this.mode === "prefix" || this.mode === "help";
     const renderRow = (row) =>
-          h_flex().id(row.id).min_h(24).flex_none().px(6).gap(6).items_center().rounded(4)
+          h_flex().id(row.id).min_h(24).flex_none().px(6).gap(6).items_center().rounded(t.corner(4))
             .when(row === rows[this.index] && !showingBindings, (r) => r.bg(t.selected))
             .when(this.mode !== "help", (r) => r.hover((r) => r.bg(t.hover))
               .cursor_pointer().on_click((_event, cx) => this.action(row, cx)))
             .when(showingBindings, el => el.child(h_flex().w(this.mode === "help" ? 42 : 29).h(18)
-              .flex_none().items_center().justify_center().rounded(4).bg(t.surface).text_size(11).text_color(t.muted).child(keycap(row.detail))))
+              .flex_none().items_center().justify_center().rounded(t.corner(4)).bg(t.surface).text_size(11).text_color(t.muted).child(keycap(row.detail))))
             .when(Boolean(row.number), el => el.child(div().w(19).flex_none().text_color(t.muted).child(String(row.number))))
             .child(div().flex_1().truncate().child(row.label))
             .when(row.current, el => el.child(div().flex_none().text_color(t.accent).accessibility_label("当前").child("✓")))
@@ -512,7 +513,7 @@ export default class Prefix extends View {
     const invalidName = this.form?.rename && !this.form.allowEmpty && !this.input.value().trim();
     const middle = Math.ceil(rows.length / 2);
     return v_flex().id("ade-prefix").track_focus(this.handle).size_full().p(this.form ? 12 : 9).gap(this.form ? 9 : 5)
-      .bg(t.popover).text_size(12).text_color(t.foreground)
+      .rounded(t.corner(8)).border_1().border_color(t.border).bg(t.popover).text_size(12).text_color(t.foreground)
       .on_key_down((event, cx) => this.key(event, cx))
       .child(h_flex().gap(12).justify_between().items_center()
         .child(div().font_semibold().text_size(14).child(title))
@@ -520,14 +521,14 @@ export default class Prefix extends View {
       .when(Boolean(preview), (el) => el.child(div().truncate().text_color(t.muted)
         .child("标签　" + (preview.tabs.map(tab => tab.name || tab.id).join(" · ") || "无"))))
       .when(this.searching, (el) => el.child(this.form
-        ? div().rounded(6).overflow_hidden().bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)
+        ? div().rounded(t.corner(6)).overflow_hidden().bg(t.background).border_1().border_color(this.inputFocused ? t.accent : t.input)
           .px(10).child(Input.new(this.input).h(30).accessibility_label(title))
         : Input.new(this.input).h(30).border_1().border_color(t.accent)))
       .when(Boolean(this.form), (el) => el.child(h_flex().justify_end()
-        .child(Button.new("cancel").px(12).py(6).mr(8).rounded(5).bg(t.surface)
+        .child(Button.new("cancel").px(12).py(6).mr(8).rounded(t.corner(5)).bg(t.surface)
           .focus(s => s.border_1().border_color(t.accent)).accessibility_label("取消")
           .cursor_pointer().active(s => s.bg(t.selected)).hover(s => s.bg(t.hover)).on_click(() => this.dismiss()).child("取消"))
-        .child(Button.new("create").disabled(Boolean(invalidName)).when(invalidName, el => el.opacity(0.5)).px(12).py(6).rounded(5).bg(t.accent).text_color(t.background)
+        .child(Button.new("create").disabled(Boolean(invalidName)).when(invalidName, el => el.opacity(0.5)).px(12).py(6).rounded(t.corner(5)).bg(t.accent).text_color(t.background)
           .focus(s => s.border_1().border_color(t.foreground)).accessibility_label(this.form.rename ? "保存" : "创建")
           .active(s => s.opacity(0.8)).cursor_pointer().on_click((_event, cx) => this.submit(cx)).child(this.form.rename ? "保存" : "创建"))))
       .when(!rows.length && (this.mode === "goto" || this.mode === "help") && (this.query || this.filter),

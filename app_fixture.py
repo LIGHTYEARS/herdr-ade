@@ -32,7 +32,7 @@ def wait_for(check, label, seconds=6):
 @contextmanager
 def temporary_workspace(folder, name, *, require_ade_layout=False):
     before = snapshot()
-    if any(overlay != "toast" for overlay in before["overlays"]):
+    if any(overlay not in {"toast", "omarchy-toast"} for overlay in before["overlays"]):
         raise SystemExit("Close the current Herdr overlay before running this test.")
     if require_ade_layout and before["layout"] not in {"herdr-ade", "herdr-ade-omarchy"}:
         raise SystemExit("Switch to an ADE layout before running this test.")

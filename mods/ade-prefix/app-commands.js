@@ -1,4 +1,5 @@
-import { agents, exec, home, layout, machines, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
+import { openDesktopOverlay } from "./desktop.js";
+import { agents, exec, home, layout, machines, notify, panes, run, setShared, shared, spaces } from "herdr";
 
 import { workspacesByMachine } from "./shortcut-label.js";
 
@@ -62,7 +63,7 @@ export function runAppCommand(command, args, origin) {
     else notify({ title: "没有待处理提醒" });
   } else if (command === "worktree") {
     if (!origin?.space) throw Error("先打开一个 Git 工作区");
-    openOverlay({ mod: "worktree", kind: "dialog", width: 590, height: 420,
+    openDesktopOverlay({ mod: "worktree", kind: "dialog", width: 590, height: 420,
       props: { space: origin.space, action: args.action } });
   } else if (command === "projectPanel") {
     const root = layout();

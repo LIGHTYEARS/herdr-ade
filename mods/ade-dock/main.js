@@ -1,15 +1,16 @@
+import { desktopTheme } from "./desktop.js";
 import { View, div, svg } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
-import { agents, closeOverlay, focused, openOverlay, panes, props, run, spaces, theme } from "herdr";
+import { agents, closeOverlay, focused, openOverlay, panes, props, run, spaces } from "herdr";
 
 const states = [
   ["blocked", "待处理"], ["done", "已完成"], ["working", "运行中"], ["idle", "空闲"], ["unknown", "未知"],
 ];
 
-function button(id, text, tint, action) {
-  return Button.new(id).px(8).py(4).rounded(4).text_color(tint)
-    .focus(el => el.bg(theme().selected)).active(el => el.bg(theme().selected))
-    .hover((el) => el.bg(theme().hover)).cursor_pointer()
+function button(t, id, text, tint, action) {
+  return Button.new(id).px(8).py(4).rounded(t.corner(4)).text_color(tint)
+    .focus(el => el.bg(t.selected)).active(el => el.bg(t.selected))
+    .hover((el) => el.bg(t.hover)).cursor_pointer()
     .on_mouse_down("left", (_event, cx) => cx.stop_propagation()).on_click(action).child(text);
 }
 
@@ -19,7 +20,7 @@ export default class Dock extends View {
   }
 
   render() {
-    const t = theme();
+    const t = desktopTheme();
     const all = agents();
     const part = props()?.part;
     if (part === "status" || part === "toolbar") return this.status(t, all, part === "toolbar");
@@ -36,11 +37,11 @@ export default class Dock extends View {
       [state, label, all.filter(agent => agent.status === state).length]);
     const bar = h_flex().size_full().px(8).gap(toolbar ? 6 : 3).items_center().bg(t.chrome).text_size(toolbar ? 13 : 11);
     if (toolbar) {
-      bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(7).gap(5).items_center().rounded(5)
+      bar.child(Button.new("ade-machine").flex().focus(s => s.border_1().border_color(t.accent)).h(28).px(7).gap(5).items_center().rounded(t.corner(5))
         .active(s => s.bg(t.selected))
         .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("切换机器 · Ctrl+B m").accessibility_label("切换机器，当前" + machine)
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => openOverlay({ mod: "ade-prefix", kind: "popup", at: "pointer", width: 390,
+        .on_click(() => openOverlay({ mod: "ade-prefix", frame: "none", kind: "popup", at: "pointer", width: 390,
           props: { mode: "machines" } }))
         .child(svg("mods/workspace-chrome/" + (space?.machine ? "server" : "monitor") + ".svg").size(14))
         .child(machine).child(svg("mods/workspace-chrome/chevron-down.svg").size(11)))
@@ -49,13 +50,13 @@ export default class Dock extends View {
           .child(svg("mods/workspace-chrome/git-branch.svg").size(13)).child(div().truncate().child(branch))))
         .child(div().flex_1());
     } else {
-      const keys = button("keys", "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" }))
+      const keys = button(t, "keys", "Ctrl+B", t.accent, () => run("mod.open", { name: "ade-prefix" }))
         .tooltip("快捷键 · Ctrl+B").accessibility_label("快捷键");
       const location = [machine, space?.name, branch].filter(Boolean).join("  /  ");
       bar.child(keys).child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(location));
     }
     return bar
-      .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(state,
+      .children(counts.filter(([, , count]) => !toolbar || count > 0).map(([state, label, count]) => button(t, state,
         label + " " + count, state === "blocked" && count > 0 ? t.blocked : t.muted, () => {
           run("layout.select", { stack: "panel-body", child: "ade-inbox" });
           run("layout.show", { id: "panel" });
@@ -63,7 +64,7 @@ export default class Dock extends View {
   }
 
   inbox(t, all) {
-    const inbox = v_flex().size_full().min_h(0).p(12).gap(8).bg(t.background).text_size(12).text_color(t.foreground)
+    const inbox = v_flex().size_full().min_h(0).when(props()?.overlay, el => el.border_1().border_color(t.border).rounded(t.corner(8))).p(12).gap(8).bg(t.background).text_size(12).text_color(t.foreground)
       .child(div().font_semibold().text_size(15).child("Agent 收件箱"));
     if (!all.length) {
       this.filter = null;
@@ -81,7 +82,7 @@ export default class Dock extends View {
       .child(h_flex().flex_wrap().gap(3).children(filters.map(([state, label]) => {
         const selected = this.filter === state;
         const count = state ? counts.get(state) ?? 0 : all.length;
-        return button(state ?? "all", label + " " + count, selected ? t.foreground : t.muted,
+        return button(t, state ?? "all", label + " " + count, selected ? t.foreground : t.muted,
           (_event, cx) => { this.filter = state; cx.notify(); })
           .selected(selected).when(selected, el => el.bg(t.surface).font_semibold());
       })))
@@ -90,7 +91,7 @@ export default class Dock extends View {
         const space = context.get(agent.space);
         const status = states.find(([state]) => state === agent.status)?.[1] ?? agent.status;
         const target = [space?.machine ?? "本机", agent.space_name, agent.tab_name].filter(Boolean).join(" / ");
-        return v_flex().id(agent.address).flex_none().min_w(0).p(8).gap(3).rounded(5)
+        return v_flex().id(agent.address).flex_none().min_w(0).p(8).gap(3).rounded(t.corner(5))
           .bg(agent.focused ? t.selected : t.surface).hover((el) => el.bg(t.hover)).cursor_pointer()
           .on_click(() => {
             const overlay = props().overlay;

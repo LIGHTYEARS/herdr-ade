@@ -1,7 +1,7 @@
 {
   "title": "ADE",
   "place": "none",
-  "overlay": { "kind": "popup", "at": "top", "width": 560, "height": 380 },
+  "overlay": { "kind": "popup", "frame": "none", "at": "top", "width": 560, "height": 380 },
   "palette": [
     { "title": "Agent 收件箱", "group": "ADE", "command": "mod.open", "args": { "name": "ade-dock" } }
   ]

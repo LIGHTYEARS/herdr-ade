@@ -149,8 +149,20 @@ def stage_layouts(app, stage, assets):
     themed = app / "layouts" / (OMARCHY + ".json")
     omarchy = load(themed) if themed.exists() else _omarchy_layout(ade)
     _desktop_chrome(omarchy)
+    for identifier, stock, themed_mod in (("changes", "changes", "omarchy-changes"),
+                                          ("files", "files", "omarchy-files"),
+                                          ("sidebar-footer", "sheet-side", "ade-sheet-side")):
+        block = _node(omarchy, identifier)
+        if block and block.get("content", {}).get("mod") == stock:
+            block["content"]["mod"] = themed_mod
+    for option, stock in (("terminal_menu", "menu"), ("toast", "toast")):
+        if omarchy.get(option, stock) == stock:
+            omarchy[option] = "omarchy-" + stock
     # Herdr replaces the pane border on focus. Migrate the old 1/2 px pair.
     pane = (_node(omarchy, "main") or {}).get("content", {}).get("pane", {})
+    header = pane.get("header", {}).get("content", {})
+    if header.get("mod") == "sheet-pane":
+        header["mod"] = "omarchy-sheet-pane"
     if (pane.get("border") == {"width": 1, "color": "border"}
             and pane.get("focus") == {"width": 2, "color": "accent"}):
         pane["focus"]["width"] = 1

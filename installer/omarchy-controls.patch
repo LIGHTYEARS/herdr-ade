@@ -1,0 +1,736 @@
+--- a/ade-sheet-side/agents.js
++++ b/ade-sheet-side/agents.js
+@@ -58,7 +58,7 @@
+ }
+
+ function mark(t, status, compact = false) {
+-  if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
++  if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(t.corner(5))
+     .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
+   const slot = h_flex().w(14).flex_none().items_center().justify_center();
+   if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+@@ -196,7 +196,7 @@
+     const full = byPriority || a.pinned;
+     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
+-    return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
++    return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(t.corner(7)).flex_none().items_center()
+       .when(a.focused, el => el.bg(t.selected))
+       .hover(s => s.bg(t.hover)).cursor_pointer()
+       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
+@@ -214,13 +214,13 @@
+       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
+       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
+         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
+-        .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
++        .when(!forced, btn => btn.h(18).px(3).rounded(t.corner(4)).cursor_pointer()
+           .hover(s => s.bg(t.hover).text_color(t.foreground))
+           .on_click(toggle).tooltip(folded ? "Show helpers" : "Hide helpers"))
+         .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11))
+         .when(folded, btn => btn.child(String(members.length)))))
+       .when(this.hovered === a.address, el => el.child(
+-        div().id(`pin-${a.address}`).p(2).rounded(4).flex_none().text_color(t.dim).cursor_pointer()
++        div().id(`pin-${a.address}`).p(2).rounded(t.corner(4)).flex_none().text_color(t.dim).cursor_pointer()
+           .hover(s => s.bg(t.hover).text_color(t.foreground))
+           .tooltip(a.pinned ? "Unpin" : "Pin to the top")
+           .on_click((_e, cx) => {
+@@ -234,7 +234,7 @@
+
+   subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
+     const pic = appIcon(k.program, 14, t);
+-    return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
++    return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(t.corner(7)).flex_none().items_center()
+       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
+       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
+@@ -290,7 +290,7 @@
+     setAgentOrder(ordered.map(({ agent }) => agent.address));
+     // A fixed cell centered in the rail: the rail is wider where window buttons sit above it.
+     if (rail) return ordered.map(({ agent: a }, i) => h_flex().flex_none().justify_center().child(h_flex().id(`agent-${a.address}`).w(36).h(26).px(1).gap(3)
+-      .rounded(6).flex_none().items_center().when(a.focused, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
++      .rounded(t.corner(6)).flex_none().items_center().when(a.focused, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+       .tooltip(`${a.space_name} · ${a.tab_name}`).on_click(() => run("pane.focus", { pane: a.pane }))
+       .child(h_flex().flex_1().min_w(0).justify_end().child(appIcon(a.program, 15, t) ?? div().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1))))
+       .child(mark(t, a.status, true))));
+@@ -312,7 +312,7 @@
+       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
+         .text_color(idle ? t.muted : t[state] ?? t.dim).child(div().font_medium().truncate().child(label))
+         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
+-        .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
++        .rounded(t.corner(7)).hover(s => s.bg(t.hover)).cursor_pointer()
+         .on_click((_e, cx) => {
+           if (idle) {
+             this.idleOpen = !open;
+--- a/ade-sheet-side/main.js
++++ b/ade-sheet-side/main.js
+@@ -1,6 +1,7 @@
++import { desktopTheme, openDesktopOverlay } from "./desktop.js";
+ import { View, div, image } from "gpui-kit";
+ import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
+-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
++import { agents, checking, keys, layout, props, run, spaces, updates, window } from "herdr";
+ import { AgentList, groupedBySpace } from "./agents.js";
+ import { SidebarMenu, formatShortcut, icon } from "./menus.js";
+ import { SpaceList } from "./spaces.js";
+@@ -21,14 +22,14 @@
+   }
+
+   button(t, id, glyph, label, action) {
+-    return h_flex().id(id).size(26).flex_none().items_center().justify_center().rounded(7)
++    return h_flex().id(id).size(26).flex_none().items_center().justify_center().rounded(t.corner(7))
+       .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(label)
+       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(icon(glyph, 15));
+   }
+
+   search(t, mac, width) {
+     const hint = formatShortcut(keys().find(k => k.section === "global" && k.action === "app.palette")?.keys, mac);
+-    return h_flex().id("sheet-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(7)
++    return h_flex().id("sheet-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(t.corner(7))
+       .bg(t.hover).text_color(t.dim).hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer()
+       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("app.palette"))
+       .child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none())
+@@ -71,7 +72,7 @@
+   footer(t, narrow) {
+     const machine = spaces().find(s => s.active)?.machine ?? null;
+     const label = machine ?? "This computer";
+-    const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
++    const openMachines = () => openDesktopOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
+       props: { menu: "machines" } });
+     const { app, mode } = updates();
+     const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
+@@ -82,7 +83,7 @@
+
+     // A hairline like the one over Agents: a long list ends here instead of running into the footer.
+     return h_flex().size_full().px(8).items_center().justify_between().border_t(1).border_color(t.border)
+-      .child(h_flex().id("sheet-machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(7)
++      .child(h_flex().id("sheet-machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(t.corner(7))
+         .text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
+         .child(icon(machine ? "server" : "monitor", 15))
+         .child(div().min_w(0).truncate().child(label)).child(icon("chevron-down", 13)))
+@@ -133,7 +134,7 @@
+     const grouped = groupedBySpace();
+     const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
+       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
+-      () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
++      () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
+     return v_flex().size_full().min_h(0).text_size(13)
+       .when(!narrow && !props()?.externalHeading, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
+       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+@@ -147,7 +148,7 @@
+   }
+
+   render() {
+-    const t = theme();
++    const t = desktopTheme();
+     if (this.menu) return this.menu.render(t);
+     const root = layout();
+     const node = findNode(root, SIDEBAR.id);
+@@ -160,14 +161,14 @@
+         const expanded = !findNode(root, "agents")?.hidden;
+         const title = "Agents " + list.length + (blocked ? " · 待处理 " + blocked : "");
+         return h_flex().size_full().px(8).gap(4).items_center()
+-          .child(Button.new("agent-disclosure").flex().justify_start().flex_1().h(28).gap(7).items_center().rounded(4)
++          .child(Button.new("agent-disclosure").flex().justify_start().flex_1().h(28).gap(7).items_center().rounded(t.corner(4))
+             .focus(s => s.bg(t.selected)).accessibility_label(title).tooltip(title).cursor_pointer().hover(s => s.bg(t.hover))
+             .on_click(() => run("layout.toggle", { id: "agents" }))
+             .child(icon(expanded ? "chevron-down" : "chevron-right", 11))
+             .child(div().min_w(0).truncate().text_size(12).text_color(blocked ? t.blocked : t.muted)
+               .child(narrow ? String(list.length) : title)))
+           .when(expanded && !narrow, el => el.child(this.button(t, "agent-order", "layers", "Agent 排序",
+-            () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
++            () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
+       }
+       case "tools":
+         rememberWidth(root, node);
+--- a/ade-sheet-side/menus.js
++++ b/ade-sheet-side/menus.js
+@@ -1,6 +1,7 @@
++import { openDesktopOverlay } from "./desktop.js";
+ import { div, svg } from "gpui-kit";
+ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+-import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
++import { closeOverlay, exec, keys, machines, panes, props, run, setShared, shared, spaces, window } from "herdr";
+ import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
+
+ export function formatShortcut(keys, mac) {
+@@ -103,7 +104,7 @@
+           else run("space.new", { machine: name ?? "" });
+         },
+       })),
+-      { label: "Add machine", icon: "plus", action: () => { close(); run("mod.open", { name: "machine-add" }); } },
++      { label: "Add machine", icon: "plus", action: () => { close(); openDesktopOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); } },
+       { label: "Manage machines", icon: "settings", action: () => { close(); run("app.settings", { section: "machines" }); } },
+     ];
+   }
+@@ -117,7 +118,7 @@
+     } });
+     const worktree = (label, action) => ({ label, icon: "git-branch", action: () => {
+       closeOverlay(props().overlay);
+-      openOverlay({ mod: "worktree", kind: "dialog",
++      openDesktopOverlay({ mod: "worktree", kind: "dialog",
+         ...(action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }),
+         props: { space: id, action } });
+     } });
+@@ -139,7 +140,7 @@
+   render(t) {
+     const menu = this.options.menu === "space" ? this.spaceItems() : this.machines();
+     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
+-    return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
++    return v_flex().id("sheet-side-menu").when(t.squareControls, el => el.border_1().border_color(t.border)).track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
+       .on_key_down((e, cx) => {
+         if (e.key === "escape") {
+@@ -162,7 +163,7 @@
+       })
+       .children(menu.flatMap((item, i) => {
+         const color = item.label === "Color";
+-        const row = h_flex().id(`menu-item-${i}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
++        const row = h_flex().id(`menu-item-${i}`).h(31).px(8).gap(9).rounded(t.corner(7)).items_center().flex_none()
+           .text_color(t.foreground).when(i === this.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+           .on_click((_e, cx) => {
+             this.at = i;
+@@ -177,7 +178,7 @@
+         if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
+         if (!color || !this.colors) return [row];
+         return [row, h_flex().h(33).px(6).gap(3).items_center().children(PALETTE.map(([token, name], j) =>
+-          h_flex().id(`swatch-${token}`).size(28).items_center().justify_center().rounded(5)
++          h_flex().id(`swatch-${token}`).size(28).items_center().justify_center().rounded(t.corner(5))
+             .tooltip(name).cursor_pointer().hover(s => s.bg(t.hover))
+             .when(j === this.colorAt, el => el.bg(t.selected))
+             .on_click(() => this.chooseColor(token))
+--- a/ade-sheet-side/spaces.js
++++ b/ade-sheet-side/spaces.js
+@@ -1,3 +1,4 @@
++import { openDesktopOverlay } from "./desktop.js";
+ import { renameTarget } from "./naming.js";
+ import { shortcutLabel, shortcutName, workspacesByMachine } from "./shortcut-label.js";
+ // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
+@@ -7,7 +8,7 @@
+
+ import { div, svg } from "gpui-kit";
+ import { v_flex, h_flex } from "gpui-base";
+-import { props, spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
++import { props, spaces, machines, panes, run, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+
+ // Where a space is now: its first terminal's live folder, else where it was made.
+ // `ps`: panes(), read once by the caller (each read copies every pane).
+@@ -352,7 +353,7 @@
+   }
+
+   menu(w) {
+-    openOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
++    openDesktopOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+   }
+
+   orderingDue(now, ms) {
+@@ -454,7 +455,7 @@
+       const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
+       const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
+       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
+-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
++        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(t.corner(6)).tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
+         .cursor_pointer().hover(s => s.bg(t.hover))
+         .on_click((_e, cx) => {
+           if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
+@@ -465,7 +466,7 @@
+         })
+         .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${m}`)
+           .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
+-          .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
++          .on_click((_e, cx) => { cx.stop_propagation(); openDesktopOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
+         .when(!collapsed, el => el.child(icon))
+         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
+         .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? (sidebarGroups ? "本机" : "This computer")))
+@@ -478,15 +479,15 @@
+               .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
+               .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
+               .child(repair?.busy ? "Connecting…" : "Connect"))))
+-          .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
++          .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(t.corner(4)).hover(s => s.bg(t.hover).text_color(t.foreground))
+             .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
+           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
+           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
+-      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
++      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(t.corner(7))
+         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+         .on_click(() => run("space.new", { machine: m ?? "" }))
+-        .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
+-          .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
++        .when(collapsed, el => el.w(RAIL_CELL).rounded(t.corner(6)).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
++          .child(h_flex().size(18).rounded(t.corner(5)).border_1().border_color(t.dim).items_center().justify_center()
+             .child(svg("mods/workspace-chrome/plus.svg").size(10))))
+         .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
+       if (!collapsed && rebuilt) { before += 1; return [head]; }
+@@ -495,7 +496,7 @@
+         .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
+         .child(h_flex().gap(5).items_center()
+           .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
+-          .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
++          .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(t.corner(4))
+             .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
+             .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
+             .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
+@@ -554,7 +555,7 @@
+       .h(tree ? 28 : 30)
+       .flex_none()
+       .justify_center()
+-      .rounded(badges ? 4 : 7)
++      .rounded(t.corner(badges ? 4 : 7))
+       .when(on, (el) => el.bg(t.selected))
+       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
+@@ -616,7 +617,7 @@
+       .relative()
+       .w(RAIL_CELL)
+       .h(26)
+-      .rounded(6)
++      .rounded(t.corner(6))
+       .justify_center()
+       .items_center()
+       .when(w.active, (el) => el.bg(t.selected))
+--- a/ade-sheet-tabs/main.js
++++ b/ade-sheet-tabs/main.js
+@@ -1,8 +1,9 @@
++import { desktopTheme, openDesktopOverlay } from "./desktop.js";
+ import { renameTarget } from "./naming.js";
+ import { shortcutName, shortcutLabel, tabShortcutNumbers } from "./shortcut-label.js";
+ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
+ import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
+-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
++import { spaces, panes, checking, run, closeOverlay, props, window, shared, setShared, layout, settings } from "herdr";
+ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
+
+
+@@ -193,7 +194,7 @@
+     const ranks = tabShortcutNumbers(allTabs);
+     const tabs = allTabs.filter(tab => this.menu.ids.includes(tab.id));
+     const pick = tab => { close(); run("tab.select", { id: tab.id }); };
+-    return v_flex().id("hidden-tabs").track_focus(this.menu.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
++    return v_flex().id("hidden-tabs").when(t.squareControls, el => el.border_1().border_color(t.border)).track_focus(this.menu.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+       .when(tabs.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.menu.scroll))
+       .on_key_down((e, cx) => {
+         if (e.key === "escape") close();
+@@ -209,7 +210,7 @@
+       .children(tabs.map((tab, i) => {
+         const lead = allPanes.find(p => p.tab === tab.id && p.program?.agent) ?? allPanes.find(p => p.tab === tab.id);
+         const program = lead?.program;
+-        return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
++        return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(t.corner(7)).items_center().flex_none()
+           .text_color(t.foreground).when(i === this.menu.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+           .on_click(() => pick(tab))
+           .child(div().size(14).flex_none().when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
+@@ -220,7 +221,7 @@
+   }
+
+   render(cx) {
+-    const t = theme();
++    const t = desktopTheme();
+     if (this.menu) return this.renderMenu(t);
+     const space = spaces().find(p => p.active);
+     const shown = space?.tabs ?? [];
+@@ -269,7 +270,7 @@
+
+     const stop = (_e, cx) => cx.stop_propagation();
+     const button = (id, icon, label, action, round = false, size = round ? 22 : 28) => div().id(id).size(size).flex_none().flex().items_center().justify_center()
+-      .rounded(round ? size / 2 : 6).when(round, el => el.bg(t.raised)).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
++      .rounded(round ? size / 2 : t.corner(6)).when(round, el => el.bg(t.raised)).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+       .accessibility_label(label).tooltip(label).on_mouse_down("left", stop).on_click(action).child(icon);
+     // A full-screen program that paints its own background (black, say) fills the sheet under the
+     // active tab: the tab takes that color too, so it still reads as part of the sheet.
+@@ -321,7 +322,7 @@
+           if (from && from !== c.id && shown.some(tab => tab.id === from)) run("tab.move", { id: from, index: i + 1 });
+           else run("tab.select", { id: c.id });
+         })
+-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
++        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openDesktopOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+         .when(columns && number, el => el.child(div().flex_none().min_w(11).text_size(11.5)
+           .text_color(c.active ? sheetInk ?? t.accent : t.muted).child(String(number))))
+         .when(Boolean(program?.icon) && (!columns || !number), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
+@@ -359,10 +360,10 @@
+     const hiddenLeft = this.edges.left.filter(id => ids.has(id)), hiddenRight = this.edges.right.filter(id => ids.has(id));
+     // How many tabs are off that side; a click lists them.
+     const more = (side, hidden) => div().h(tabHeight).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
+-      .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
++      .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(t.corner(11)).text_size(11.5).font_medium()
+         .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
+-        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "ade-sheet-tabs", kind: "popup", width: 220,
++        .on_mouse_down("left", stop).on_click(() => openDesktopOverlay({ mod: "ade-sheet-tabs", kind: "popup", width: 220,
+           height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
+         .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
+     const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+@@ -373,7 +374,7 @@
+     const panelButton = (id, label, icon) => {
+       const on = panel && !panel.hidden && body?.active === id;
+       return h_flex().id(`panel-${id}`).h(columns ? tabHeight : 28).px(9).gap(6).flex_none().items_center()
+-        .when(!columns, el => el.rounded(7))
++        .when(!columns, el => el.rounded(t.corner(7)))
+         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
+         .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
+         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+@@ -391,7 +392,7 @@
+       .on_mouse_up("left", () => { this.pressed = null; })
+       .on_scroll_wheel((e, cx) => { this.wheel(e); this.measure(cx); })
+       .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(tabHeight).self_end().flex_none().items_center()
+-        .child(Button.new("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(6)
++        .child(Button.new("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(t.corner(6))
+           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
+           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
+           .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
+@@ -404,7 +405,7 @@
+         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
+       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
+       .child(div().h(tabHeight).self_end().flex_none().flex().items_center()
+-        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
++        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openDesktopOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
+       .child(div().flex_1())
+       .child(h_flex().h(tabHeight).self_end().flex_none().items_center()
+         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+--- a/omarchy-changes/main.js
++++ b/omarchy-changes/main.js
+@@ -300,7 +300,7 @@
+     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
+     const bare = props()?.bare === true;
+     return v_flex().id("changes").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+-      .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
++      .when(!bare, el => el.rounded(0).bg(t.background).border_1().border_color(t.border))
+       .track_focus(this.handle)
+       .on_key_down((e, cx) => {
+         if (e.key === "escape" && this.typing) { this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify(); }
+@@ -309,13 +309,13 @@
+         .when(bare, el => el.text_size(12.5))
+         .when(!bare, el => el.border_b(1).border_color(t.border))
+         .child((bare ? div().font_medium() : div().font_semibold()).child("Changes"))
+-        .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
++        .child(div().px(5).py(1).rounded(0).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
+         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
+       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
+       .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(t.border)
+         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
+         const parts = f.path.split("/"), name = parts.pop();
+-        return h_flex().id(`change-${f.path}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer().when(this.open === f.path, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.pick(f.path, cx))
++        return h_flex().id(`change-${f.path}`).h(28).flex_none().px(8).gap(8).items_center().rounded(0).cursor_pointer().when(this.open === f.path, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.pick(f.path, cx))
+           .child(div().w(14).text_size(11).text_color(f.status === "A" ? t.ansi2 : f.status === "D" ? t.ansi1 : f.status === "U" ? t.ansi1 : t.blocked).child(f.status))
+           .child(h_flex().flex_1().min_w(0).child(div().text_color(t.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().child(name)))
+           .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`))).when(f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
+@@ -330,7 +330,7 @@
+         .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(t.dim).child("Select a file to view its changes"))))
+       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.ansi1).child(this.note)))
+       .child(h_flex().flex_none().p(10).gap(8).border_t(1).border_color(t.border)
+-        .child(div().id("commit-message").flex_1().min_w(0).h(32).px(10).flex().items_center().rounded(8).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(t.foreground)))
+-        .child(div().id("commit").h(32).px(14).flex().items_center().rounded(8).bg(enabled ? t.solid : t.raised).text_color(enabled ? t.solid_foreground : t.dim).text_size(12).when(enabled, (e) => e.cursor_pointer()).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit")));
+-  }
+-}
++        .child(div().id("commit-message").flex_1().min_w(0).h(32).px(10).flex().items_center().rounded(0).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(t.foreground)))
++        .child(div().id("commit").h(32).px(14).flex().items_center().rounded(0).bg(enabled ? t.solid : t.raised).text_color(enabled ? t.solid_foreground : t.dim).text_size(12).when(enabled, (e) => e.cursor_pointer()).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit")));
++  }
++}
+--- a/omarchy-files/main.js
++++ b/omarchy-files/main.js
+@@ -255,7 +255,7 @@
+     for (const entry of this.entries.get(prefix) ?? []) {
+       if (out.length >= TOTAL) break;
+       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
+-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
++      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(0).cursor_pointer().hover(s => s.bg(t.hover))
+         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
+         .child(entry.dir ? svg(`mods/files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
+         .child(svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.muted))
+@@ -273,7 +273,7 @@
+     const font = this.code ? settings() : null;
+     const bare = props()?.bare === true;
+     return v_flex().id("files").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+-      .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
++      .when(!bare, el => el.rounded(0).bg(t.background).border_1().border_color(t.border))
+       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+         .when(bare, el => el.text_size(12.5))
+         .when(!bare, el => el.border_b(1).border_color(t.border))
+--- a/omarchy-sheet-pane/main.js
++++ b/omarchy-sheet-pane/main.js
+@@ -40,7 +40,7 @@
+     return div()
+       .id(id)
+       .p(3)
+-      .rounded(4)
++      .rounded(0)
+       .text_color(t.dim)
+       .hover((s) => s.bg(t.hover).text_color(t.foreground))
+       .on_click((_e, cx) => {
+@@ -75,7 +75,7 @@
+       .on_click(() => run("pane.focus", { pane }))
+       .when(Boolean(pic), (el) => el.child(div().flex_none().opacity(p.focused || background ? 1 : 0.6).child(pic)))
+       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(p.focused ? t.foreground : t.muted).child(name))
+-      .when(p.zoomed, el => el.child(h_flex().id(`ph-zoomed-${pane}`).flex_none().h(20).px(7).gap(5).items_center().rounded(6)
++      .when(p.zoomed, el => el.child(h_flex().id(`ph-zoomed-${pane}`).flex_none().h(20).px(7).gap(5).items_center().rounded(0)
+         .bg(t.accent + "24").text_size(11).font_medium().text_color(t.accent).cursor_pointer()
+         .hover(s => s.bg(t.accent + "38")).tooltip("Show all panes")
+         .on_click((_e, cx) => { cx.stop_propagation(); run("pane.zoom", { pane }); })
+@@ -83,7 +83,7 @@
+         .child(`Zoomed · ${all.filter(o => o.tab === p.tab).length} panes`)))
+       .child(div().flex_1().truncate().text_color(t.dim).child(p.branch ? `${folder(p.cwd)} · ${p.branch}` : folder(p.cwd)))
+       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+-      .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
++      .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(0).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
+       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
+       .when(this.hovered, el => el
+         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
+--- a/omarchy-menu/main.js
++++ b/omarchy-menu/main.js
+@@ -160,7 +160,7 @@
+     const it = items(props(), this.git)[i];
+     if (!it) return;
+     closeOverlay(props()?.overlay);
+-    if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
++    if (it[1] === "worktree") openOverlay({ mod: "omarchy-worktree", frame: "none", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+     else run(it[1], it[2]);
+   }
+
+@@ -173,7 +173,7 @@
+       .w_full()
+       .min_h(0)
+       .p(5)
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .text_size(12.8)
+       .on_key_down((e, cx) => {
+         if (e.key === "down") this.at = (this.at + 1) % list.length;
+@@ -192,7 +192,7 @@
+             .h(31)
+             .px(8)
+             .gap(9)
+-            .rounded(7)
++            .rounded(0)
+             .items_center()
+             .justify_between()
+             .text_color(t.foreground)
+--- a/omarchy-new-menu/main.js
++++ b/omarchy-new-menu/main.js
+@@ -75,7 +75,7 @@
+   }
+   row(id, icon, name, action, hint = "", enabled = true) {
+     const t = theme();
+-    return h_flex().id(id).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
++    return h_flex().id(id).h(31).px(9).gap(10).rounded(0).items_center().flex_none()
+       .text_color(enabled ? t.foreground : t.dim).when(enabled, el => el.hover(s => s.bg(t.selected)))
+       .on_click(() => { if (enabled) { closeOverlay(props().overlay); action(); } })
+       .child(icon).child(div().flex_1().child(name)).child(div().text_size(11).text_color(t.dim).child(hint));
+@@ -86,7 +86,7 @@
+     const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
+     const installed = this.agents.filter(a => a.installed);
+     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
+-    return v_flex().min_h(0).w_full().h(Math.min(491, 167 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
++    return v_flex().min_h(0).w_full().h(Math.min(491, 167 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).border_1().border_color(t.border).bg(t.popover).p(5).text_size(12.8)
+       .id("new-menu").track_focus(this.handle)
+       .on_key_down((e) => {
+         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
+@@ -103,7 +103,7 @@
+         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
+       .child(div().h(1).mx(4).my(5).bg(t.border))
+       .child(this.row("space", div().w(14).child("+"), "New space", () => run("space.new"), shortcut("space.new")))
+-      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
+-      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
++      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "omarchy-worktree", frame: "none", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
++      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "omarchy-worktree", frame: "none", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
+   }
+ }
+--- a/omarchy-agents/main.js
++++ b/omarchy-agents/main.js
+@@ -145,7 +145,7 @@
+     return v_flex()
+       .w_full()
+       .p(5)
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .text_size(12.8)
+       .child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child("Sort agents"))
+       .children(SORTS.map((s) => h_flex()
+@@ -153,7 +153,7 @@
+         .h(31)
+         .px(8)
+         .gap(9)
+-        .rounded(7)
++        .rounded(0)
+         .items_center()
+         .text_color(t.foreground)
+         .hover((el) => el.bg(t.hover))
+--- a/omarchy-worktree/main.js
++++ b/omarchy-worktree/main.js
+@@ -300,7 +300,7 @@
+         .h(44)
+         .px(10)
+         .justify_center()
+-        .rounded(7)
++        .rounded(0)
+         .cursor_pointer()
+         .when(on, (el) => el.bg(t.selected))
+         .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+@@ -324,7 +324,7 @@
+       .size_full()
+       .p(16)
+       .gap(10)
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .text_size(13)
+       .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(`Open worktree${r ? ` of ${r.name}` : ""}`)).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
+       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
+@@ -332,7 +332,7 @@
+       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
+       .when(Boolean(r && this.list), (el) =>
+         el
+-          .child(Input.new(this.input).h(32).px(10).items_center().rounded(6).border(1).border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
++          .child(Input.new(this.input).h(32).px(10).items_center().rounded(0).border(1).border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
+           .child(
+             div()
+               .relative()
+@@ -377,7 +377,7 @@
+       .size_full()
+       .p(16)
+       .gap(10)
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .text_size(13)
+       .child(div().font_semibold().text_color(t.foreground).child(title))
+       .when(r !== null || !this.error, (el) => el.child(div().text_color(t.muted).child(detail)))
+@@ -389,7 +389,7 @@
+             .h(32)
+             .px(10)
+             .items_center()
+-            .rounded(6)
++            .rounded(0)
+             .border(1)
+             .border_color(this.inputFocused ? t.accent : t.input)
+             .bg(t.background)
+--- a/omarchy-machine-add/main.js
++++ b/omarchy-machine-add/main.js
+@@ -160,7 +160,7 @@
+
+   logoutCard(t, m) {
+     const command = `sudo loginctl enable-linger -- ${shellArg(m.logout_linger_user ?? "<user>")}`;
+-    return v_flex().id(`ma-logout-${m.name}`).mx(10).mb(8).p(12).gap(8).rounded(10)
++    return v_flex().id(`ma-logout-${m.name}`).mx(10).mb(8).p(12).gap(8).rounded(0)
+       .bg(t.blocked + "14").border_1().border_color(t.blocked + "40")
+       .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`Agents on ${m.name} stop when you disconnect`))
+       .child(div().text_size(12.5).line_height("18px").text_color(t.muted)
+@@ -168,7 +168,7 @@
+       .child(div().text_size(12.5).text_color(t.muted).child(`Run this on ${m.name} once:`))
+       .child(h_flex().gap(8).items_center()
+         .child(div().flex_1().min_w(0).text_size(12).text_color(t.foreground).child(command))
+-        .child(div().id(`ma-logout-copy-${m.name}`).px(10).py(4).rounded(6).bg(t.raised).text_color(t.foreground)
++        .child(div().id(`ma-logout-copy-${m.name}`).px(10).py(4).rounded(0).bg(t.raised).text_color(t.foreground)
+           .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
+           .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
+           .child(this.copiedCommand === command ? "Copied" : "Copy")));
+@@ -181,7 +181,7 @@
+       .mb(8)
+       .p(12)
+       .gap(8)
+-      .rounded(10)
++      .rounded(0)
+       .bg(t.blocked + "14")
+       .border_1()
+       .border_color(t.blocked + "40")
+@@ -193,7 +193,7 @@
+           .text_color(t.muted)
+           .child("macOS asks on the Mac's own screen before an agent reads Desktop, Documents or Downloads, and waits until someone answers. Give herdr-core Full Disk Access there and it never asks again: in the list, press + and pick this file:"),
+       )
+-      .child(div().px(8).py(4).rounded(6).bg(t.background).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(mac.core))
++      .child(div().px(8).py(4).rounded(0).bg(t.background).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(mac.core))
+       .child(
+         h_flex()
+           .gap(8)
+@@ -205,7 +205,7 @@
+               .px(12)
+               .flex()
+               .items_center()
+-              .rounded(7)
++              .rounded(0)
+               .bg(t.solid)
+               .text_color(t.solid_foreground)
+               .text_size(12)
+@@ -237,7 +237,7 @@
+     return v_flex().gap(5)
+       .child(div().text_size(12).text_color(t.blocked).child(TextView.html(`ma-message-${target}`, `<span>${text}</span>`).selectable(true)))
+       .when(this.pending.has(target), (el) => el.child(h_flex().child(div()
+-        .id(`ma-copy-${target}`).px(10).py(4).rounded(6).bg(t.raised).text_color(t.foreground)
++        .id(`ma-copy-${target}`).px(10).py(4).rounded(0).bg(t.raised).text_color(t.foreground)
+         .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
+         .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
+         .child(this.copiedCommand === command ? "Copied" : "Copy"))));
+@@ -257,7 +257,7 @@
+               .h(26)
+               .flex()
+               .items_center()
+-              .rounded(7)
++              .rounded(0)
+               .border_1()
+               .border_color(t.input)
+               .bg(t.raised)
+@@ -277,7 +277,7 @@
+           .px(10)
+           .gap(10)
+           .items_center()
+-          .rounded(8)
++          .rounded(0)
+           .hover((s) => s.bg(t.hover))
+           .when(idle, (el) => el.cursor_pointer().on_click((_e, cx) => this.add(target, cx)))
+           .child(svg(I("server")).size(15).text_color(t.muted))
+@@ -300,9 +300,9 @@
+       .w_full()
+       .min_h(0)
+       .p(18)
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .text_color(t.foreground)
+-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child("Add a machine")).child(div().id("ma-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
++      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child("Add a machine")).child(div().id("ma-esc").px(6).py(2).rounded(0).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
+       .child(
+         div()
+           .pt(6)
+@@ -338,7 +338,7 @@
+               .px(10)
+               .gap(6)
+               .items_center()
+-              .rounded(8)
++              .rounded(0)
+               .border_1()
+               .border_color(this.inputFocused ? t.accent : t.input)
+               .bg(t.background)
+@@ -352,7 +352,7 @@
+               .px(14)
+               .flex()
+               .items_center()
+-              .rounded(8)
++              .rounded(0)
+               .bg(t.solid)
+               .text_color(t.solid_foreground)
+               .text_size(12.5)
+--- a/omarchy-toast/main.js
++++ b/omarchy-toast/main.js
+@@ -24,7 +24,7 @@
+       .px(18)
+       .gap(12)
+       .items_center()
+-      .bg(t.popover)
++      .border_1().border_color(t.border).bg(t.popover)
+       .cursor_pointer()
+       .hover((s) => s.bg(t.hover))
+       .on_click(() => {
+@@ -40,7 +40,7 @@
+           .when(!login && Boolean(p.body), (el) => el.child(text(p.body).text_size(12).text_color(t.muted)))
+           .when(Boolean(login), (el) => el.child(h_flex().gap(8).items_center()
+             .child(div().flex_1().min_w(0).truncate().tooltip(command).text_size(12).text_color(t.muted).child(command))
+-            .child(div().id("toast-login-copy").flex_none().px(6).py(3).rounded(4).bg(t.raised)
++            .child(div().id("toast-login-copy").flex_none().px(6).py(3).rounded(0).bg(t.raised)
+               .text_size(12).text_color(t.foreground).cursor_pointer().hover(s => s.bg(t.hover))
+               .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(command); this.copied = true; cx.notify(); })
+               .child(this.copied ? "Copied" : "Copy")))),
+--- a/omarchy-toast/mod.json
++++ b/omarchy-toast/mod.json
+@@ -1 +1 @@
+-{ "place": "none" }
++{ "place": "none", "overlay": { "kind": "popup", "frame": "none" } }
+--- a/omarchy-menu/mod.json
++++ b/omarchy-menu/mod.json
+@@ -1 +1 @@
+-{ "place": "none" }
++{ "place": "none", "overlay": { "kind": "popup", "frame": "none" } }

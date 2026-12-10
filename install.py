@@ -54,6 +54,8 @@ def stage_mods(app, stage):
         "ade-sheet-side": app / "mods/sheet-side",
         "ade-sheet-tabs": app / "mods/sheet-tabs",
     }
+    for stock in ("changes", "files", "sheet-pane", "menu", "new-menu", "toast", "agents", "worktree", "machine-add"):
+        sources["omarchy-" + stock] = app / "mods" / stock
     for name, source in sources.items():
         target = mods / name
         target.mkdir()
@@ -65,10 +67,10 @@ def stage_mods(app, stage):
     for name in ("ade-sheet-side", "ade-sheet-tabs"):
         for helper in ("shortcut-label.js", "naming.js"):
             shutil.copyfile(mods / "ade-prefix" / helper, mods / name / helper)
-    patch = SOURCE / "installer/numbered-navigation.patch"
-    result = subprocess.run(["git", "apply", "--no-index", str(patch)], cwd=mods)
-    if result.returncode:
-        raise SystemExit("Cannot apply the ADE numbering changes to the installed Herdr mods.")
+    for name in ("ade-prefix", "ade-dock", "ade-sheet-side", "ade-sheet-tabs"):
+        shutil.copyfile(SOURCE / "mods/shared/desktop.js", mods / name / "desktop.js")
+    for patch in ("numbered-navigation.patch", "omarchy-controls.patch"):
+        subprocess.run(["git", "apply", "--no-index", str(SOURCE / "installer" / patch)], cwd=mods, check=True)
     for name in sources:
         subprocess.run(["herdr-app", "check", str(mods / name)], check=True)
 
