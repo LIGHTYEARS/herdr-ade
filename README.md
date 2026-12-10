@@ -1,0 +1,58 @@
+# Herdr ADE
+
+安装目标是这台 Mac 上的 Herdr App 0.1.21 和 herdr-core 0.1.23。按键以 Herdr TUI 0.9.5 的默认绑定为基础。App 的终端仍由 herdr-core 管理。要访问 TUI 服务上的原有会话，用原生 TUI 标签。
+
+## 常用操作
+
+先按 `Ctrl+B`，松开后再按右列的键。单独按 `Esc` 取消。底部的 `Ctrl+B` 按钮也能打开前缀菜单。
+
+| 操作 | 后续键 |
+| --- | --- |
+| 查看或搜索所有映射 | `?`，然后 `/` 搜索 |
+| 新建、切换、关闭标签 | `c`（输入名称或回车接受默认名）、`n/p`、`1…9`、`Shift+x` |
+| 向右、向下分屏 | `v`、`-` |
+| 移动、交换、循环窗格 | `h/j/k/l`、`Shift+h/j/k/l`、`Tab/Shift+Tab` |
+| 放大、关闭、调整窗格大小 | `z`、`x`、`r`。调整模式里用 `h/j/k/l`，`Enter` 退出 |
+| 工作区导航、跨工作区搜索 | `w`、`g`。在 `w` 模式用 `1…9` 选工作区，在 `g` 模式用 `/` 搜索、`Ctrl+N/P` 选择结果、`Enter` 直接跳转 |
+| 创建 Git worktree、打开已有 worktree | `Shift+g`、`Option+g` |
+| 滚动记录、复制模式 | `e`、`[` |
+| 显示或隐藏左栏、打开文件侧栏 | `b`、`i` |
+| Git 变更、Agent 收件箱 | `Option+i`、`Option+o` |
+| 跳转到最近一条待处理或完成的 Agent 状态 | `o` |
+| 原生 TUI 标签 | `Option+t`，可选本机或已登记的远端机器 |
+| 最小化窗口并保留运行中的终端 | `q` |
+| 把前缀交给终端程序，例如 tmux | 再按一次 `Ctrl+B` |
+
+快捷键帮助可用 `/` 搜索、`Home/End` 跳到首尾，按 `Enter` 关闭。搜索时用 `Ctrl+N/P` 滚动，`Esc` 清除搜索。
+
+ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、逐词移动以及剪切回填。例如 `Ctrl+U` 剪切光标前的内容，`Ctrl+Y` 回填。剪切内容跟随当前输入框，不占用系统剪贴板。
+
+复制时可用前缀快捷键切换窗格或标签。切回原终端后，按 `Ctrl+B [` 恢复选区。如果选区覆盖的任一行已变化，ADE 会清除旧选区。
+
+复制模式支持方向键、`w/b/e` 和大写词移动、`{/}`、`g/G`、`0/^/$`、整页和半页、`v/V` 选区、`/` 或 `?` 搜索、`n/N` 重复、`y` 或回车复制。搜索输入中按回车提交查询。退出后恢复进入时的滚动位置。编辑滚动记录读取最多 10,000 行历史，在本机的 `VISUAL` 或 `EDITOR` 中打开，默认用 vi。编辑器用临时终端运行。
+
+原生 TUI 标签接收 `Ctrl+B`，随后由 TUI 原有键表执行动作，包含本机的 `prefix+i` 插件。保留自动生成的 `Herdr TUI / …` 标签名可维持前缀转发。远端列表读取 herdr-core 已登记的常驻 SSH 机器。App 通过已有的 herdr-core 连接，在所选机器上启动该机器自己的 TUI；连接和会话是否可用由 TUI 自己报告。
+
+## 与 TUI 的行为差异
+
+- App 通过本地热重载更新自己的键表。App 的 `Shift+r` 检查当前布局和已加载的配置状态，并报告错误。
+- App 模式的 `i` 使用 App 的 Files 面板，Git diff 用 `Option+i`。TUI 标签中的 `i` 进入原先的 herdr-sidebar 插件。
+- App 用可见终端的选区和滚动 API 实现复制。保留历史范围、屏幕重排、Unicode 词边界和在没有有效可见终端时的行为受 App API 限制。
+- App 和 TUI 各有服务。ADE 的收件箱展示已连接 herdr-core 上通过 OSC 7501 报告状态的 Agent。TUI 原有工作区、窗格和 Agent 在 TUI 标签内操作。
+- `Cmd+Shift+L` 可以切换回原有 App 布局。前缀在各 App 布局中可用，Files、Changes 和收件箱的固定侧栏使用 `herdr-ade` 布局。
+
+## 安装与检验
+
+```sh
+cd ~/workspace/herdr-ade
+python3 install.py
+herdr-app do layout.switch --name herdr-ade
+python3 verify.py
+python3 verify_native.py
+```
+
+安装器先调用 `herdr-app check` 检查两个 mod，再备份会改到的文件。备份位于 `~/.config/herdr-app/ade-backups/`。后续安装保留 ADE 布局中已调整的面板设置。卸载快捷键时可将首次安装的 `keys.json` 恢复到 App 目录。若此后增加过其他快捷键，编辑当前键表并去掉 `global`、`terminal` 的 `ctrl-b` 以及 `mod:ade-prefix` 段，就能保留后加的快捷键。
+
+`verify.py` 驱动运行中的 App，在独立测试工作区验证拓扑、终端列宽、编辑器、Agent 跳转及前缀的字节转发，完成后恢复原来的工作区和焦点。它走与按键相同的 mod 命令处理器，物理按键事件需要 macOS 窗口输入工具验证。`verify_native.py` 用独立配置和状态启动临时的 TUI 服务，验证 App 转发的前缀能在 TUI 中新建标签。
+
+设计参考了 Gallery 的 [Tmux prefix](https://herdr.dev/mods/herdrdev/tmux-prefix/) 和 [Dynamic Board](https://herdr.dev/layouts/Isitea/herdr-dynamic-board/)。运行时接口以本机的 `~/.config/herdr-app/AGENTS.md`、`herdr.d.ts`、`herdr-app commands` 及 `hc schema` 为准。
