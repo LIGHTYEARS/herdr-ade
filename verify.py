@@ -60,8 +60,8 @@ def verify(folder):
     before = snapshot()
     if any(o != "toast" for o in before["overlays"]):
         raise SystemExit("Close the current Herdr overlay before running this test.")
-    if before["layout"] != "herdr-ade":
-        raise SystemExit("Switch to the herdr-ade layout before running this test.")
+    if before["layout"] not in {"herdr-ade", "herdr-ade-omarchy"}:
+        raise SystemExit("Switch to an ADE layout before running this test.")
     fixture = do("space.new", name="ADE test", folder=folder, machine="")
     space = fixture["space"]
 

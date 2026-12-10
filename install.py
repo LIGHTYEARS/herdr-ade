@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Install the personal Herdr layout and its mods into the App's config."""
+import copy
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,8 @@ from datetime import datetime
 SOURCE = Path(__file__).resolve().parent
 APP = Path(os.environ.get("HERDR_APP_HOME", Path.home() / ".config/herdr-app"))
 LAYOUT = "herdr-ade"
+OMARCHY = "herdr-ade-omarchy"
+WALLPAPER = Path("backgrounds/ade-omarchy.webp")
 MODS = ("ade-prefix", "ade-dock")
 
 
@@ -50,6 +53,79 @@ def layout():
     tree["options"]["sidebar_button"]["default"] = "hide"
     tree["options"]["pane_gaps"]["default"] = "4"
     return tree
+
+
+def omarchy_layout(base):
+    tree = copy.deepcopy(base)
+    tree.update({
+        "theme": OMARCHY,
+        "background": {"image": str(WALLPAPER), "fit": "cover"},
+        "gap": 10,
+        "padding": 10,
+        "font": "JetBrains Mono",
+        "ui_font": "JetBrains Mono",
+        "terminal_padding": [10, 12],
+    })
+    tree["options"].pop("pane_gaps", None)
+
+    def tile(identifier, background="chrome"):
+        block = node(tree, identifier)
+        block.update(background=background, border={"width": 1, "color": "border"})
+        block.pop("corners", None)
+        block.pop("radius", None)
+        return block
+
+    sidebar = node(tree, "sidebar")
+    sidebar["gap"] = 8
+    sidebar.pop("background", None)
+    sidebar["children"].insert(-1, {
+        "id": "omarchy-wallpaper", "type": "row", "size": {"px": 64},
+        "background": {"image": str(WALLPAPER), "fit": "cover"},
+        "border": {"width": 1, "color": "border"}, "children": [],
+    })
+    node(tree, "sidebar-lists").update(gap=8, resizable=True)
+    for identifier in ("sidebar-top", "spaces", "agents", "sidebar-footer", "tabs", "work-bottom"):
+        tile(identifier)
+
+    work = node(tree, "work")
+    work["gap"] = 8
+    bar = node(tree, "work-bottom")
+    work["children"].remove(bar)
+    work["children"].insert(0, bar)
+    body = node(tree, "work-body")
+    body["children"] = [node(tree, "sheet")]
+    sheet = node(tree, "sheet")
+    sheet.pop("background", None)
+    sheet.pop("corners", None)
+    sheet.pop("divider", None)
+    sheet["gap"] = 8
+    tile("panel")
+    main = node(tree, "main")
+    main.pop("background", None)
+    main["content"]["pane"].update(
+        gap=8, radius=0, lone=True, focus_lone=True,
+        border={"width": 1, "color": "border"},
+        focus={"width": 2, "color": "accent"},
+    )
+    return tree
+
+
+def install_omarchy(base, backup):
+    derived = APP / "layouts" / (OMARCHY + ".json")
+    theme = APP / "themes" / (OMARCHY + ".json")
+    wallpaper = APP / WALLPAPER
+    wallpaper.parent.mkdir(exist_ok=True)
+    if not wallpaper.exists():
+        shutil.copy2(SOURCE / "assets/omarchy/omarchy.webp", wallpaper)
+    notice = wallpaper.with_suffix(".LICENSE")
+    if not notice.exists():
+        shutil.copy2(SOURCE / "assets/omarchy/LICENSE", notice)
+    if not theme.exists():
+        write_json(theme, read_json(SOURCE / "assets/omarchy/theme.json"))
+    if not derived.exists():
+        write_json(derived, omarchy_layout(base))
+    else:
+        shutil.copy2(derived, backup / derived.name)
 
 
 def install():
@@ -100,6 +176,7 @@ def install():
             os.replace(f.name, destination / file.name)
     if not target.exists():
         write_json(target, new_layout)
+    install_omarchy(new_layout, backup)
     write_json(keys_path, keys)
     print(backup)
 

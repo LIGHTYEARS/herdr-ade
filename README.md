@@ -39,7 +39,14 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 - App 模式的 `i` 使用 App 的 Files 面板，Git diff 用 `Option+i`。TUI 标签中的 `i` 进入原先的 herdr-sidebar 插件。
 - App 用可见终端的选区和滚动 API 实现复制。保留历史范围、屏幕重排、Unicode 词边界和在没有有效可见终端时的行为受 App API 限制。
 - App 和 TUI 各有服务。ADE 的收件箱展示已连接 herdr-core 上通过 OSC 7501 报告状态的 Agent。TUI 原有工作区、窗格和 Agent 在 TUI 标签内操作。
-- `Cmd+Shift+L` 可以切换回原有 App 布局。前缀在各 App 布局中可用，Files、Changes 和收件箱的固定侧栏使用 `herdr-ade` 布局。
+- `Cmd+Shift+L` 可以切换回原有 App 布局。前缀在各 App 布局中可用，Files、Changes 和收件箱的固定侧栏在两套 ADE 布局中可用。
+
+## Omarchy 风格
+
+`herdr-ade-omarchy` 是同一套 ADE 操作的另一种外观。它使用 Tokyo Night 配色、
+JetBrains Mono、方角描边、分块侧栏、顶部状态栏，以及 Omarchy 的壁纸素材。
+在 Herdr 中按 `Cmd+Shift+L`，可在原布局和 Omarchy 风格间切换。
+布局和主题由本项目独立实现，壁纸来源和许可证见 [素材说明](assets/omarchy/README.md)。
 
 ## 安装与检验
 
