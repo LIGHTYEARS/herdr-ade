@@ -54,6 +54,8 @@ ADE 的新建名称、重命名和搜索输入支持 TUI 的行首、行尾、�
 
 官方 Herdr App 0.1.21 给 mod 提供单选区接口。按 `Ctrl+V` 后，Neovim 仍会按矩形范围复制或删除；官方 App 只能标出光标所在字符。仓库的 [宿主补丁](installer/editor-selections.patch) 给 GPUI Editor 加上多段选区接口。它根据 Neovim 的屏幕列，按行标出选中的文字，支持 Tab、中文和 emoji。
 
+本机的独立构建名为 `Herdr ADE.app`，与官方 App 共用工作区和配置。切换宿主前请用 `:w` 保存打开的 Neovim 缓冲区，退出当前 App 后再打开另一份。
+
 补丁基于 [Herdr App v0.1.21](https://github.com/herdrdev/herdr-app/tree/v0.1.21)，构建使用与该版本 CI 一致的 Rust 1.95.0 和 Zig 0.16.0。在该 tag 的干净检出中执行：
 
 ```sh

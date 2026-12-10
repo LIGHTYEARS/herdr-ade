@@ -72,7 +72,7 @@ index d36f969..14f9ee3 100644
  mod snapshot;
  mod standard_runtime;
 diff --git a/crates/herdr-shell/src/tests/render.rs b/crates/herdr-shell/src/tests/render.rs
-index ff20707..f83b4fb 100644
+index ff20707..4035629 100644
 --- a/crates/herdr-shell/src/tests/render.rs
 +++ b/crates/herdr-shell/src/tests/render.rs
 @@ -5696,6 +5696,30 @@ export default class Notes extends View {
@@ -106,6 +106,15 @@ index ff20707..f83b4fb 100644
  // HERDR: a live editor switches wrapping both ways and keeps its text and selection.
  #[gpui::test]
  fn a_script_editor_toggles_soft_wrap_in_place(cx: &mut TestAppContext) {
+@@ -5791,7 +5815,7 @@ export default class Code extends View {
+         })
+     });
+     context.update(|window, cx| window.draw(cx).clear(cx));
+-    context.simulate_keystrokes("ctrl-c");
++    context.simulate_keystrokes(if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" });
+     context.update(|_, cx| {
+         assert_eq!(
+             cx.read_from_clipboard()
 diff --git a/crates/herdr-shell/src/typings.rs b/crates/herdr-shell/src/typings.rs
 index 3ec7ca4..504734f 100644
 --- a/crates/herdr-shell/src/typings.rs
