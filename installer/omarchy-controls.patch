@@ -114,9 +114,14 @@
 -      () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
 +      () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
      return v_flex().size_full().min_h(0).text_size(13)
-       .when(!narrow && !props()?.externalHeading, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
-       .when(!narrow && !props()?.externalHeading && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
-@@ -147,7 +148,7 @@
+       .when(!narrow && !props()?.disclosure, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
+       .when(!narrow && !props()?.disclosure && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+@@ -179,11 +180,11 @@
+       .child(div().min_w(0).truncate().text_size(12).child(narrow ? String(list.length) : title)))
+       .child(div().flex_1())
+       .when(open && !narrow && list.length > 1, el => el.child(this.button(t, "agent-order", groupedBySpace() ? "layers" : "clock", "Agent 排序",
+-        () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
++        () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
    }
 
    render(cx) {
@@ -125,15 +130,6 @@
      if (this.menu) return this.menu.render(t);
      const root = layout();
      const node = findNode(root, SIDEBAR.id);
-@@ -189,7 +190,7 @@
-           .child(div().min_w(0).truncate().text_size(12).child(narrow ? String(list.length) : title)))
-           .child(div().flex_1())
-           .when(open && !narrow && list.length > 1, el => el.child(this.button(t, "agent-order", groupedBySpace() ? "layers" : "clock", "Agent 排序",
--            () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
-+            () => openDesktopOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))));
-       }
-       case "tools":
-         rememberWidth(root, node);
 --- a/ade-sheet-side/menus.js
 +++ b/ade-sheet-side/menus.js
 @@ -1,6 +1,7 @@

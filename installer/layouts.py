@@ -65,6 +65,7 @@ def _omarchy_layout(base):
     sidebar["gap"] = 8
     sidebar.pop("background", None)
     _node(tree, "sidebar-lists").update(gap=8, resizable=True)
+    _node(tree, "agents")["hidden"] = True
     for identifier in ("sidebar-top", "spaces", "agents", "sidebar-footer", "tabs", "work-bottom"):
         tile(identifier)
 
@@ -98,17 +99,10 @@ def _desktop_chrome(tree):
     sidebar = _node(tree, "sidebar")
     lists = _node(sidebar, "sidebar-lists")
     agents = _node(lists, "agents")
-    summary = _node(lists, "ade-agents-summary")
-    if summary is None:
-        summary = {
-            "id": "ade-agents-summary", "type": "block", "size": {"px": 32}, "min": 32, "max": 32,
-            "background": "chrome", "content": {"mod": "ade-sheet-side", "props": {"part": "agentSummary"}},
-        }
-        lists["children"].insert(lists["children"].index(agents), summary)
-        agents["hidden"] = True
-        agents["content"].update(mod="ade-sheet-side", props={"part": "agents", "externalHeading": True})
-    if agents and "border" in agents:
-        summary.setdefault("border", copy.deepcopy(agents["border"]))
+    # The native divider needs two weighted siblings. Render the disclosure
+    # inside the visible panel so a fixed-height header never owns the drag.
+    lists["children"] = [child for child in lists["children"] if child["id"] != "ade-agents-summary"]
+    agents["content"].update(mod="ade-sheet-side", props={"part": "agents", "disclosure": True})
     spaces = _node(sidebar, "spaces")
     spaces["content"].setdefault("props", {})["shortcutBadges"] = True
     tree["options"].pop("space_marks", None)
@@ -158,7 +152,7 @@ def stage_layouts(app, stage, assets):
     # Draw only navigation surfaces over the softened wallpaper. Text, selection
     # highlights and the terminal retain their own opaque drawing layers.
     if isinstance(omarchy.get("background"), dict) and omarchy["background"].get("image") == str(WALLPAPER):
-        for identifier in ("spaces", "ade-agents-summary", "agents", "sidebar-footer", "tabs"):
+        for identifier in ("spaces", "agents", "sidebar-footer", "tabs"):
             block = _node(omarchy, identifier)
             if block and block.get("background") == "chrome":
                 block["background"] = "#161720e3"
