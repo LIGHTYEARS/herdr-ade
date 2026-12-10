@@ -1,6 +1,7 @@
 import { openDesktopOverlay } from "./desktop.js";
 import { agents, exec, home, layout, machines, notify, panes, run, setShared, shared, spaces } from "herdr";
 
+import { editorMod } from "./release.js";
 import { workspacesByMachine } from "./shortcut-label.js";
 
 export const TUI_TAB = "Herdr TUI";
@@ -81,12 +82,12 @@ export function runAppCommand(command, args, origin) {
   } else if (command === "neovim") {
     const space = spaces().find(s => s.id === origin?.space);
     if (!space) throw Error("请先选择一个工作区");
-    const editor = panes().find(p => p.mod === "ade-neovim" && space.tabs.some(t => t.id === p.tab));
+    const editor = panes().find(p => p.mod === editorMod && space.tabs.some(t => t.id === p.tab));
     if (editor) {
       run("tab.select", { id: editor.tab });
       run("pane.focus", { pane: editor.pane });
     } else {
-      run("tab.new", { space: space.id, name: "Neovim", mod: "ade-neovim",
+      run("tab.new", { space: space.id, name: "Neovim", mod: editorMod,
         props: { space: space.id, machine: space.machine, folder: origin.cwd || space.folder || "" } });
     }
   } else if (command === "tui") {

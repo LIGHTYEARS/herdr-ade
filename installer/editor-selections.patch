@@ -1,0 +1,232 @@
+diff --git a/crates/herdr-shell/src/engine/quickjs/mod.rs b/crates/herdr-shell/src/engine/quickjs/mod.rs
+index 440631b..e6c85ec 100644
+--- a/crates/herdr-shell/src/engine/quickjs/mod.rs
++++ b/crates/herdr-shell/src/engine/quickjs/mod.rs
+@@ -7336,6 +7336,7 @@ globalThis.__gpui = (() => {
+           __handle: handle,
+           selected_range: () => __editor_text_call(handle, "selected_range", []),
+           set_selected_range: (range) => __editor_text_call(handle, "set_selected_range", [range]),
++          set_selected_ranges: (ranges) => __editor_text_call(handle, "set_selected_ranges", [ranges]),
+           replace: (text) => __editor_text_call(handle, "replace", [String(text)]),
+           value: () => __editor_value(handle),
+           set_value: (value) => __editor_set_value(handle, String(value)),
+diff --git a/crates/herdr-shell/src/input_tokens.rs b/crates/herdr-shell/src/input_tokens.rs
+index b5e178e..51b0eb6 100644
+--- a/crates/herdr-shell/src/input_tokens.rs
++++ b/crates/herdr-shell/src/input_tokens.rs
+@@ -311,6 +311,7 @@ state_binding!(TextareaState, invoke_textarea, textarea_token_state_methods);
+ pub(crate) const EDITOR_METHODS: &[(&str, bool)] = &[
+     ("selected_range", true),
+     ("set_selected_range", false),
++    ("set_selected_ranges", false),
+     ("replace", false),
+ ];
+ pub(crate) fn invoke_editor(
+@@ -330,6 +331,36 @@ pub(crate) fn invoke_editor(
+             entity.update(cx, |state, cx| state.set_selected_range(range, cx));
+             Ok(Data::Null)
+         }
++        ("set_selected_ranges", [Data::Array(values)]) => {
++            let text = entity.read(cx).text();
++            let offset = |value: &Data| -> Result<usize> {
++                let Data::Number(n) = value else {
++                    return Err(InlineTokenError::InvalidRange.into());
++                };
++                if !n.is_finite() || *n < 0. || n.fract() != 0. || *n > text.len_utf16() as f64 {
++                    return Err(InlineTokenError::InvalidRange.into());
++                }
++                let unit = *n as usize;
++                let byte = text.offset_utf16_to_offset(unit);
++                if text.offset_to_offset_utf16(byte) != unit {
++                    return Err(InlineTokenError::InvalidBoundary.into());
++                }
++                Ok(byte)
++            };
++            let ranges = values.iter().map(|value| {
++                let start = offset(field(value, "start")?)?;
++                let end = offset(field(value, "end")?)?;
++                if start > end {
++                    return Err(InlineTokenError::InvalidRange.into());
++                }
++                Ok(start..end)
++            }).collect::<Result<Vec<_>>>()?;
++            if ranges.is_empty() {
++                bail!("expected at least one selection");
++            }
++            entity.update(cx, |state, cx| state.set_selected_ranges(&ranges, cx));
++            Ok(Data::Null)
++        }
+         ("replace", [text]) => {
+             let text = string(text)?;
+             entity.update(cx, |state, cx| state.replace(text, window, cx));
+diff --git a/crates/herdr-shell/src/tests/mod.rs b/crates/herdr-shell/src/tests/mod.rs
+index d36f969..14f9ee3 100644
+--- a/crates/herdr-shell/src/tests/mod.rs
++++ b/crates/herdr-shell/src/tests/mod.rs
+@@ -14,6 +14,7 @@ mod http_request;
+ mod network;
+ mod process;
+ mod reload_tasks;
++mod ade_ime;
+ mod render;
+ mod snapshot;
+ mod standard_runtime;
+diff --git a/crates/herdr-shell/src/tests/render.rs b/crates/herdr-shell/src/tests/render.rs
+index ff20707..f83b4fb 100644
+--- a/crates/herdr-shell/src/tests/render.rs
++++ b/crates/herdr-shell/src/tests/render.rs
+@@ -5696,6 +5696,30 @@ export default class Notes extends View {
+     assert!(tree.contains("picked=6-11 after=15-15"), "{tree}");
+ }
+
++#[gpui::test]
++fn a_script_editor_sets_rectangular_selections(cx: &mut TestAppContext) {
++    cx.update(crate::init);
++    let runtime = ShellRuntime::new_isolated().expect("runtime");
++    cx.update(|cx| runtime.set_global(cx));
++    let source = r#"
++import { View, div } from "gpui-kit";
++import { EditorState } from "gpui-base";
++export default class Block extends View {
++  init() {
++    this.doc = EditorState.new({value: "A中B\nA😀B"});
++    this.doc.set_selected_ranges([{start: 1, end: 2}, {start: 5, end: 7}]);
++    this.doc.replace("!");
++  }
++  render() { return div().child(this.doc.value()); }
++}"#;
++    let view_type = runtime.load_source("block", source).expect("load");
++    let window = cx.add_window(|_, _| Empty);
++    let mut context = VisualTestContext::from_window(*window.deref(), cx);
++    let object = context.update(|window, cx| runtime.instantiate(&view_type, window, cx)).expect("instantiate");
++    let tree = context.update(|window, cx| runtime.render_to_spec(&object, None, window, cx)).expect("render");
++    assert!(tree.contains("A!B") && !tree.contains("中") && !tree.contains("😀"), "{tree}");
++}
++
+ // HERDR: a live editor switches wrapping both ways and keeps its text and selection.
+ #[gpui::test]
+ fn a_script_editor_toggles_soft_wrap_in_place(cx: &mut TestAppContext) {
+diff --git a/crates/herdr-shell/src/typings.rs b/crates/herdr-shell/src/typings.rs
+index 3ec7ca4..504734f 100644
+--- a/crates/herdr-shell/src/typings.rs
++++ b/crates/herdr-shell/src/typings.rs
+@@ -3293,6 +3293,8 @@ const BASE: &str = r#"  /** A row. */
+     /** The selection (UTF-16 offsets); start equals end at a plain cursor. */
+     selected_range(): InputRange;
+     set_selected_range(range: InputRange): void;
++    /** Sets a non-empty set of selections in UTF-16 offsets. The last range is active. */
++    set_selected_ranges(ranges: InputRange[]): void;
+     /** Replaces the selection with `text`, as typing would (one undo step). */
+     replace(text: string): void;
+     on(event: "change" | "submit" | "focus" | "blur" | "paste_other", handler: (event: InputEvent, cx: Context) => void): boolean;
+diff --git a/vendor/gpui-kit/crates/base/src/input/base/state.rs b/vendor/gpui-kit/crates/base/src/input/base/state.rs
+index 99817fb..b99da2d 100644
+--- a/vendor/gpui-kit/crates/base/src/input/base/state.rs
++++ b/vendor/gpui-kit/crates/base/src/input/base/state.rs
+@@ -3892,6 +3892,26 @@ impl<M: InputModeKind> InputBaseState<M> {
+         self.select_to(head, cx);
+     }
+
++    /// Replace the editor's selections in one layout update. The first range
++    /// is primary, including when the caller selects upwards through a file.
++    pub fn set_selected_ranges(&mut self, ranges: &[Range<usize>], cx: &mut Context<Self>) {
++        let Some(first) = ranges.first() else { return };
++        self.set_selected_range(first.clone(), cx);
++        if !self.is_multi_line() || ranges.len() == 1 {
++            return;
++        }
++        for range in &ranges[1..] {
++            let range = self.normalize_token_range(range.clone());
++            let start = self.cursor_boundary(range.start, Bias::Left);
++            let bias = if range.is_empty() { Bias::Left } else { Bias::Right };
++            let end = self.cursor_boundary(self.text.clip_offset(range.end, bias), Bias::Left);
++            let id = self.selections.generate_id();
++            self.selections.add(CursorSelection::new(id, start, end));
++        }
++        self.selections.merge_overlapping();
++        cx.notify();
++    }
++
+     /// Add `range` as an additional selection, keeping the existing ones —
+     /// the programmatic equivalent of Alt-clicking another cursor into the
+     /// text.
+diff --git a/crates/herdr-shell/src/tests/ade_ime.rs b/crates/herdr-shell/src/tests/ade_ime.rs
+new file mode 100644
+index 0000000..35a9046
+--- /dev/null
++++ b/crates/herdr-shell/src/tests/ade_ime.rs
+@@ -0,0 +1,74 @@
++use crate::{ScriptView, ShellRuntime};
++use gpui::{
++    AppContext as _, EntityInputHandler as _, IntoElement as _, TestAppContext, VisualTestContext,
++};
++use std::ops::Deref;
++
++struct Empty;
++impl gpui::Render for Empty {
++    fn render(
++        &mut self,
++        _: &mut gpui::Window,
++        _: &mut gpui::Context<Self>,
++    ) -> impl gpui::IntoElement {
++        gpui::div()
++    }
++}
++
++#[gpui::test]
++fn a_script_editor_emits_only_the_committed_platform_text(cx: &mut TestAppContext) {
++    cx.update(crate::init);
++    let runtime = ShellRuntime::new_isolated().unwrap();
++    cx.update(|cx| runtime.set_global(cx));
++    let source = r#"
++import { View, div } from "gpui-kit";
++import { Editor, EditorState } from "gpui-base";
++export default class Composition extends View {
++    init() {
++        this.values = [];
++        this.state = EditorState.new({value:""});
++        this.state.on("change", () => this.values.push(this.state.value()));
++    }
++    render() { return div().child(Editor.new(this.state)).child("observed=" + this.values.join("|")); }
++}
++"#;
++    let ty = runtime.load_source("ade-compose", source).unwrap();
++    let window = cx.add_window(|_, _| Empty);
++    let mut context = VisualTestContext::from_window(*window.deref(), cx);
++    let object = context
++        .update(|w, cx| runtime.instantiate(&ty, w, cx))
++        .unwrap();
++    let tree = |context: &mut VisualTestContext| {
++        context
++            .update(|w, cx| runtime.render_to_spec(&object, None, w, cx))
++            .unwrap()
++    };
++    assert!(tree(&mut context).contains("observed=\""));
++    let view = context.update(|_, cx| cx.new(|_| ScriptView::new(runtime.clone(), object.clone())));
++    let draw = |context: &mut VisualTestContext| {
++        let view = view.clone();
++        context.draw(
++            gpui::Point::default(),
++            gpui::size(gpui::px(400.), gpui::px(300.)),
++            move |_, _| view.into_any_element(),
++        );
++    };
++    draw(&mut context);
++    let editor = runtime.entities().first_editor().unwrap();
++    for preedit in ["n", "ni"] {
++        context.update(|w, cx| {
++            editor.update(cx, |s, cx| {
++                s.replace_and_mark_text_in_range(None, preedit, None, w, cx)
++            })
++        });
++        draw(&mut context);
++        assert!(
++            tree(&mut context).contains("observed=\""),
++            "marked text escaped"
++        );
++    }
++    context.update(|w, cx| editor.update(cx, |s, cx| s.replace_text_in_range(None, "你好", w, cx)));
++    draw(&mut context);
++    let result = tree(&mut context);
++    assert!(result.contains("observed=你好\""), "{result}");
++}
