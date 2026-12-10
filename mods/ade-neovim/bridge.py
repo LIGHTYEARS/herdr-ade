@@ -1,7 +1,8 @@
-"""Forward one Herdr view's input and Neovim redraws over a private loopback connection."""
+"""Forward one Herdr view's input and structured Neovim state over a private loopback connection."""
 import hmac
 import json
 import os
+from pathlib import Path
 import secrets
 import select
 import shlex
@@ -16,10 +17,6 @@ try:
     import msgpack
 except ImportError:
     from pip._vendor import msgpack
-
-
-GRID_EVENTS = {"grid_resize", "grid_clear", "grid_scroll", "grid_line", "grid_cursor_goto",
-               "default_colors_set", "hl_attr_define", "mode_change", "mode_info_set", "flush"}
 
 
 def launch(machine, folder):
@@ -40,13 +37,13 @@ def neovim(machine, folder):
     if machine:
         if machine.startswith("-") or any(c.isspace() for c in machine):
             raise ValueError("无效的 SSH 目标")
-        command = "exec nvim --embed"
+        command = "exec nvim --embed --headless"
         if folder:
             command = "cd " + shlex.quote(folder) + " && " + command
         argv = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                 "--", machine, command]
     else:
-        argv = [shutil.which("nvim") or "/opt/homebrew/bin/nvim", "--embed"]
+        argv = [shutil.which("nvim") or "/opt/homebrew/bin/nvim", "--embed", "--headless"]
     return subprocess.Popen(argv, cwd=None if machine else folder or os.path.expanduser("~"),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -71,23 +68,25 @@ def forward(peer, incoming, machine, folder):
         process.stdin.write(pack([0, 1, method, args]))
         process.stdin.flush()
 
-    width, height = 100, 32
-    request("nvim_ui_attach", width, height, {"rgb": True, "ext_linegrid": True})
-    def redraw():
+    session = Path(__file__).with_name("session.lua").read_text(encoding="utf-8")
+    # The embedded stdio RPC channel is channel 1. No screen UI is attached.
+    request("nvim_exec_lua", session, [1])
+
+    def receive():
         parser = msgpack.Unpacker(raw=False, strict_map_key=False, unicode_errors="replace")
         while chunk := os.read(process.stdout.fileno(), 65536):
             parser.feed(chunk)
             for message in parser:
-                if message[:2] == [2, "redraw"]:
-                    events = [update for update in message[2] if update[0] in GRID_EVENTS]
-                    if events:
-                        send({"redraw": events})
+                if message[:2] == [2, "ade.presentation"]:
+                    send(message[2][0])
+                elif message[:2] == [2, "ade.notice"]:
+                    send({"notice": message[2][0]})
                 elif message[0] == 1 and message[2]:
-                    send({"error": str(message[2][1])})
+                    send({"notice": str(message[2][1])})
 
     def read_editor():
         try:
-            redraw()
+            receive()
             code = process.wait(timeout=3)
             detail = errors.decode(errors="replace").strip()
             send({"exit": code, "detail": detail[-500:] if code else ""})
@@ -115,9 +114,8 @@ def forward(peer, incoming, machine, folder):
                 request("nvim_input", message["key"])
             elif "paste" in message:
                 request("nvim_paste", message["paste"], True, -1)
-            elif "size" in message:
-                w, h = message["size"]
-                request("nvim_ui_try_resize", max(12, min(600, int(w))), max(3, min(240, int(h))))
+            elif "action" in message:
+                request("nvim_exec_lua", "return ade_view_action(...)", [message["action"]])
     finally:
         stopped.set()
         if process.poll() is None:

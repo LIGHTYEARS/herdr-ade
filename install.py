@@ -64,7 +64,8 @@ def stage_mods(app, stage):
             if path.suffix in {".js", ".json"} and path.name != "jsconfig.json":
                 shutil.copyfile(path, target / path.name)
 
-    shutil.copyfile(SOURCE / "mods/ade-neovim/bridge.py", mods / "ade-neovim/bridge.py")
+    for helper in ("bridge.py", "session.lua"):
+        shutil.copyfile(SOURCE / "mods/ade-neovim" / helper, mods / "ade-neovim" / helper)
 
     # Herdr resolves relative imports inside each mod's own directory.
     for name in ("ade-sheet-side", "ade-sheet-tabs"):
@@ -90,13 +91,15 @@ def install():
                  and file.name not in {"jsconfig.json", "gpui-kit.d.ts"}]
         changed = [path for path in files if not (APP / path).exists()
                    or not filecmp.cmp(stage / path, APP / path, shallow=False)]
-        if not changed:
+        retired = [Path("mods/ade-neovim/grid.js")]
+        retired = [path for path in retired if (APP / path).is_file()]
+        if not changed and not retired:
             print("Herdr ADE is up to date.")
             return
 
         backup = APP / "ade-backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         backup.mkdir(parents=True, mode=0o700)
-        for path in changed:
+        for path in changed + retired:
             if (APP / path).exists():
                 (backup / path).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(APP / path, backup / path)
@@ -113,6 +116,8 @@ def install():
             if target.exists():
                 shutil.copymode(target, stage / path)
             os.replace(stage / path, target)
+        for path in retired:
+            (APP / path).unlink()
         print(backup)
 
 
